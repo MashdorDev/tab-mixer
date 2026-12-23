@@ -2,13 +2,15 @@
 
 A Firefox extension that sets the volume, pan, mono and left/right flip of each tab separately. Open the popup from any tab to change a tab playing in the background. Each tab keeps its settings across reloads until it is closed.
 
-Gain goes from 0 to 5x by default; Settings in the popup raises the ceiling up to 50x. Above 1x a limiter holds peaks at full scale unless "Prevent clipping" is off. Pages are only routed through Web Audio once a setting differs from the default.
+Gain goes from 0 to 5x by default; Settings in the popup raises the ceiling up to 50x. Above 1x a limiter followed by a soft clipper keeps peaks under full scale unless "Prevent clipping" is off. Pan works as a balance: it turns the far channel down and never makes the tab louder. Pages are only routed through Web Audio once a setting differs from the default.
 
-Cross-origin `<audio>` and `<video>` (media served from another domain without CORS) would go silent in Web Audio, and media the page already plays through its own Web Audio graph can't be taken over. Tab Mixer sets the element's own volume for those instead, so their volume can only go down: no boost, pan, mono or flip. The popup says so on that tab's row. YouTube gets every control.
+"Remember for <site>" on a row makes new tabs on that site start with the row's settings, and Settings has a default gain for sites with nothing remembered. A change made in a tab, from the popup or a shortcut, stays with that tab. "Don't touch this site" excludes a site (and its subdomains) with an optional note: Tab Mixer leaves its pages alone until it is removed from the list in Settings. Private tabs are never remembered.
 
-Each row in the popup has one status line: Boosting, Adjusted, Default, No media found, "Volume only, can only go down", or "Can't control this page" for Firefox's own pages and others add-ons can't reach.
+Cross-origin `<audio>` and `<video>` (media served from another domain without CORS) would go silent in Web Audio, media the page already plays through its own Web Audio graph can't be taken over, and DRM-protected video plays silent through Web Audio. Tab Mixer sets the element's own volume for those instead, so their volume can only go down: no boost, pan, mono or flip. YouTube gets every control.
 
-Shortcuts act on the current tab, fullscreen video included: Alt+Shift+Up and Alt+Shift+Down step the gain by 1.25x (stopping at 1x and at the ceiling), Alt+Shift+M mutes and unmutes, Alt+Shift+0 resets. Change them in `about:addons` > gear menu > Manage Extension Shortcuts.
+Each row in the popup has one status line: Boosting, Adjusted, Default, No media found, "Excluded", "Protected video, can only go down", "Volume only, can only go down", or "Can't control this page" for Firefox's own pages and others add-ons can't reach.
+
+Shortcuts act on the current tab, fullscreen video included: Alt+Shift+Up and Alt+Shift+Down step the gain by 1.25x (stopping at 1x and at the ceiling), Alt+Shift+M mutes and unmutes, Alt+Shift+0 resets. On macOS they use Control instead of Option (Control+Shift+Up and so on), since Option+Shift selects text and types characters. The toolbar icon shows the new gain for two seconds. Change them in `about:addons` > gear menu > Manage Extension Shortcuts.
 
 A tab can still go silent if one of its media elements switches to a cross-origin source after Tab Mixer took it over. Press Reset and reload the tab to get the sound back.
 
