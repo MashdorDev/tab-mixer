@@ -71,6 +71,18 @@ function createNode (tab, settings) {
 		show(node, settings)
 		for (const key in settings) send(tid, key, settings[key])
 	}
+	// The tab may have moved to another window since the row was made, so focus the one tabs.update reports.
+	// The popup stays open over the old window otherwise, so close it once the tab is in front.
+	node.querySelector('.element-go').onclick = function () {
+		if (this.getAttribute('aria-disabled') === 'true') return
+		browser.tabs.update(tid, { active: true })
+			.then(updated => browser.windows.update(updated.windowId, { focused: true }))
+			.then(_ => window.close())
+			.catch(err => {
+				console.error(`tab ${tid}`, err)
+				reporter.capture(err)
+			})
+	}
 	const icon = node.querySelector('.element-icon')
 	icon.addEventListener('error', _ => icon.removeAttribute('src'))
 	show(node, settings)
@@ -80,7 +92,8 @@ function createNode (tab, settings) {
 function showUnavailable (node, unavailable) {
 	node.classList.toggle('element-unavailable', unavailable)
 	node.title = unavailable ? 'Firefox doesn\'t let add-ons change the sound of this page' : ''
-	for (const el of node.querySelectorAll('input, button')) el.disabled = unavailable
+	// Switching to the tab still works
+	for (const el of node.querySelectorAll('input, button:not(.element-go)')) el.disabled = unavailable
 }
 
 // Content scripts can't run on Firefox's own pages, addons.mozilla.org, reader view or the PDF viewer.
@@ -143,10 +156,14 @@ function render () {
 				nodes.set(tab.id, createNode(tab, stored[tab.id]))
 			const node = nodes.get(tab.id)
 			const label = node.querySelector('.element-label')
+			const current = tab.id === activeTab.id
 			label.textContent = tab.title
-			label.title = tab.title
 			label.classList.toggle('element-not-playing', !tab.audible || tab.mutedInfo.muted)
-			node.querySelector('.element-this-tab').hidden = tab.id !== activeTab.id
+			node.querySelector('.element-this-tab').hidden = !current
+			// The current tab is already in front
+			const go = node.querySelector('.element-go')
+			go.setAttribute('aria-disabled', current)
+			go.title = current ? tab.title : `${tab.title}\nGo to this tab`
 			// Favicons of Firefox's own pages are chrome: URLs an extension page may not load
 			const iconUrl = /^(https?|data):/.test(tab.favIconUrl) ? tab.favIconUrl : ''
 			const icon = node.querySelector('.element-icon')

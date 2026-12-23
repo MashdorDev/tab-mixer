@@ -100,6 +100,31 @@ header .info-opener img {
 	gap: 0.5rem;
 	margin-bottom: 0.35rem;
 }
+/* The negative margin keeps the icon and title where they sit without the hover background */
+.element-go {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin: -0.2rem -0.3rem;
+	padding: 0.2rem 0.3rem;
+	border: 0;
+	border-radius: 4px;
+	background: none;
+	color: inherit;
+	text-align: left;
+}
+.element-go:not([aria-disabled=true]), .element-go:not([aria-disabled=true]) * {
+	cursor: pointer;
+}
+.element-go:not([aria-disabled=true]):hover {
+	background: var(--line);
+}
+.element-go:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -1px;
+}
 .element-icon {
 	flex: none;
 	display: block;

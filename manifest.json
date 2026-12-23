@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Tab Mixer",
   "author": "Dor Zairi",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Set the volume, pan, mono and left/right flip of each tab, from any tab. Settings stay with the tab across reloads.",
   "browser_specific_settings": {
     "gecko": {
