@@ -17,7 +17,10 @@ function send (tid, key, value) {
 	}
 	inFlight.set(k, null)
 	browser.runtime.sendMessage({ type: 'set', tabId: tid, settings: { [key]: value } })
-		.catch(err => console.error(`tab ${tid}`, err))
+		.catch(err => {
+			console.error(`tab ${tid}`, err)
+			reporter.capture(err)
+		})
 		.then(_ => {
 			const pending = inFlight.get(k)
 			inFlight.delete(k)

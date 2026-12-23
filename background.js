@@ -24,7 +24,10 @@ browser.runtime.onMessage.addListener((msg, sender) => loaded.then(tabs => {
 		browser.storage.session.set({ tabs })
 		// No frameId: every frame of the tab gets it
 		browser.tabs.sendMessage(msg.tabId, { type: 'apply', settings: state })
-			.catch(err => console.debug(`tab ${msg.tabId}`, err))
+			.catch(err => {
+				console.debug(`tab ${msg.tabId}`, err)
+				reporter.capture(err, { level: 'warning' })
+			})
 		return state
 	}
 }))

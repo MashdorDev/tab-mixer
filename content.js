@@ -40,6 +40,7 @@ function attach (el) {
 		} catch (err) {
 			// Already captured by the page's own AudioContext
 			console.debug('Tab Mixer', err)
+			reporter.capture(err, { level: 'warning' })
 			return
 		}
 		sources.set(el, source)
