@@ -160,7 +160,8 @@ function registerUntouched () {
 			runAt: 'document_start',
 		})
 	}).catch(err => {
-		reporter.capture(err)
+		// Its message can quote the patterns, which are the user's excluded hosts
+		reporter.capture(new Error(`contentScripts.register failed: ${err.name}`))
 		return null
 	})
 }
