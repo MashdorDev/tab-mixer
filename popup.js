@@ -4,6 +4,8 @@ reporter.init('popup')
 
 const elementsList = document.getElementById('elements-list')
 const elementsTpl = document.getElementById('elements-tpl')
+// What Reset sends, and what an excluded site's pages actually play at
+const neutral = { gain: 1, pan: 0, mono: false, flip: false }
 const nodes = new Map()
 
 // One message in flight per control; values typed meanwhile collapse into the latest one,
@@ -88,6 +90,12 @@ function show (node, settings) {
 	node.querySelector('.element-flip').checked = settings.flip
 }
 
+// The tab's own settings, as opposed to the 1x an excluded row shows
+function showState (node, tid, settings) {
+	show(node, settings)
+	rowSettings.set(tid, Object.assign({}, settings))
+}
+
 function createNode (tab, settings) {
 	const tid = tab.id
 	const node = document.createElement('li')
@@ -100,9 +108,8 @@ function createNode (tab, settings) {
 		box.addEventListener('change', _ => send(tid, key, box.checked))
 	}
 	node.querySelector('.element-reset').onclick = function () {
-		const settings = { gain: 1, pan: 0, mono: false, flip: false }
-		show(node, settings)
-		for (const key in settings) send(tid, key, settings[key])
+		show(node, neutral)
+		for (const key in neutral) send(tid, key, neutral[key])
 	}
 	// The tab may have moved to another window since the row was made, so focus the one tabs.update reports.
 	// The popup stays open over the old window otherwise, so close it once the tab is in front.
@@ -119,8 +126,7 @@ function createNode (tab, settings) {
 	const icon = node.querySelector('.element-icon')
 	icon.addEventListener('error', _ => icon.removeAttribute('src'))
 	bindSite(node, tid)
-	show(node, settings)
-	rowSettings.set(tid, Object.assign({}, settings))
+	showState(node, tid, settings)
 	return node
 }
 
@@ -200,6 +206,7 @@ const limitNotes = {
 	'cross-origin': 'Media from another site',
 	'page-audio': 'This page mixes its own audio',
 	'protected': 'Protected video',
+	'untracked': 'Excluded when the page loaded: reload the tab to boost it',
 }
 
 // One line per row, from the first entry that matches; a new state is one more entry, and text may be
@@ -210,6 +217,8 @@ const statuses = [
 	{ text: 'Can\'t control this page', warn: true, when: s => s.unavailable },
 	// excluded is the site's note, '' when it has none
 	{ text: s => `Excluded: ${s.excluded || 'Tab Mixer leaves this site alone'}`, when: s => s.excluded !== undefined },
+	// Its keys came after the media went through Web Audio; the tab keeps it out after a reload
+	{ text: 'Reload the tab to play its protected video', warn: true, when: s => s.limited.includes('keys-late') },
 	// Nothing on the page can make protected video controllable, so it says so rather than the generic line
 	{ text: 'Protected video, can only go down', warn: true, when: s => s.limited.includes('protected') && !s.routed,
 		title: s => s.limited.map(reason => limitNotes[reason] ?? reason).join('\n') },
@@ -300,15 +309,19 @@ function render () {
 				nodes.set(tab.id, createNode(tab, stored[tab.id]))
 			const node = nodes.get(tab.id)
 			const state = stored[tab.id]
-			// A tab that moved to another host, or follows its site or the default, shows its new settings
-			if (!node.pending) {
-				if (state.host !== node.host || (!state.own && !node.own))
-					show(node, state)
+			// A tab that moved to another host, or follows its site or the default, shows its new settings.
+			// An excluded site's pages play at 1x whatever the tab has saved; that comes back once it's included again.
+			const exclusion = excluded[tab.id] || null
+			if (exclusion) {
+				show(node, neutral)
+			} else if (!node.pending) {
+				if (state.host !== node.host || (!state.own && !node.own) || node.exclusion)
+					showState(node, tab.id, state)
 				node.own = state.own
 			}
 			node.host = state.host
 			node.incognito = tab.incognito
-			node.exclusion = excluded[tab.id] || null
+			node.exclusion = exclusion
 			showSite(node)
 			const label = node.querySelector('.element-label')
 			const current = tab.id === activeTab.id
@@ -355,13 +368,15 @@ function render () {
 function showPrefs (changes) {
 	Object.assign(prefs, changes)
 	for (const [tid, node] of nodes) {
-		const num = node.querySelector('.element-gain-num')
-		const gain = Math.min(+num.value, prefs.maxGain)
-		rowSettings.get(tid).gain = gain
+		const settings = rowSettings.get(tid)
+		settings.gain = Math.min(settings.gain, prefs.maxGain)
 		showStatus(tid)
+		const num = node.querySelector('.element-gain-num')
 		num.max = prefs.maxGain
-		num.value = gain.toFixed(2)
-		node.querySelector('.element-gain').value = scales.gain.toPos(gain)
+		// An excluded row keeps showing 1x
+		if (node.exclusion) continue
+		num.value = settings.gain.toFixed(2)
+		node.querySelector('.element-gain').value = scales.gain.toPos(settings.gain)
 	}
 }
 

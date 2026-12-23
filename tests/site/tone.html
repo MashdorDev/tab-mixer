@@ -5,4 +5,6 @@
 <script>
 	const title = new URLSearchParams(location.search).get('title')
 	if (title) document.title = title
+	// What the page's first script sees, for the probe
+	window.earlyPlay = HTMLMediaElement.prototype.play
 </script>

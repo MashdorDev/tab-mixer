@@ -40,3 +40,17 @@ def test_options_page_lists_the_releases(b):
                  versions: [...document.querySelectorAll('#release-notes h3')].map(h => h.firstChild.textContent) }"""),
         lambda r: not r['hidden'])
     assert shown['versions'][0] == version(b), shown
+
+
+def test_a_long_note_leaves_two_tab_rows(b):
+    # Every release's highlights at once, with more tabs than the popup fits
+    b.storage(lastSeenVersion='1.0.0')
+    for i in range(6):
+        b.open_tab('tone.html', f'Tone {i}')
+    popup = b.popup()
+    poll(lambda: popup.js("return document.querySelectorAll('#elements-list li').length"), lambda n: n >= 6)
+    poll(lambda: popup.js(WHATS_NEW), lambda n: not n['hidden'])
+    sizes = popup.js("""
+        const height = selector => document.querySelector(selector).getBoundingClientRect().height
+        return { body: height('body'), list: height('#elements-list'), row: height('#elements-list li') }""")
+    assert sizes['body'] <= 600 and sizes['list'] >= 2 * sizes['row'], sizes

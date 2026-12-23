@@ -14,6 +14,9 @@ function probeState () {
 		routed: els.filter(el => sources.has(el)).length,
 		volumes: els.map(el => el.volume),
 		reported: [...reported],
+		// The page's own functions now, and when its first script ran
+		untouched: pageMedia.play === pagePlay && pageMedia.setMediaKeys === pageSetMediaKeys &&
+			pageAudio.createMediaElementSource === pageCapture && window.wrappedJSObject.earlyPlay === pagePlay,
 	}
 }
 

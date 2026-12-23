@@ -11,12 +11,16 @@ const pageOwned = new WeakSet()
 const reported = new Set()
 // Media the page put under EME (DRM)
 const encrypted = new WeakSet()
+// The page made MediaKeys, which it can give any of its media at any time
+let keysMade = false
 let ctx = null
 let collected = false
 let gainNode, limiter, clipIn, clipper, panNode, splitNode, leftNode, rightNode, mergeNode, originalChannels
 let settings = { gain: 1, pan: 0, mono: false, flip: false, seq: 0 }
 // The user listed the tab's site as one Tab Mixer leaves alone
 let excluded = false
+// The page got its own media functions back when it loaded, see untouched()
+let unwrapped = false
 // The limiter overshoots 1 on loud content (1.09 on a full-scale sine at 50x, 1.5 when it starts), so a clipper
 // after it passes everything below CLIP_KNEE untouched and rounds off the rest below 1. The clipper's input is
 // scaled down by CLIP_RANGE so overshoot up to that lands on the curve instead of being cut off at its end.
@@ -96,6 +100,8 @@ function onVolumeChange () {
 
 // Encrypted media comes out of a MediaElementAudioSourceNode as silence, so it only ever gets element.volume.
 // Whether media is encrypted shows once it has data to play, which can be after play(): nothing is routed before.
+// Firefox also refuses keys to media that ever went through Web Audio, so once the page has MediaKeys, or its tab
+// saw that happen (settings.drm), clear media stays out too: an ad can turn into the protected video it comes before.
 // canplay rather than loadeddata, which doesn't fire again when a seek drops the element back to metadata only.
 function held (el) {
 	if (sources.has(el)) return false
@@ -104,11 +110,17 @@ function held (el) {
 		setVolume(el)
 		return true
 	}
+	// The page may have captured it into its own graph unseen, and capturing it again would play it twice
+	if (unwrapped) {
+		report('untracked')
+		setVolume(el)
+		return true
+	}
 	if (el.readyState < el.HAVE_CURRENT_DATA) {
 		el.addEventListener('canplay', onCanPlay)
 		return true
 	}
-	if (el.mediaKeys || encrypted.has(el)) {
+	if (el.mediaKeys || encrypted.has(el) || keysMade || settings.drm) {
 		report('protected')
 		setVolume(el)
 		return true
@@ -271,10 +283,13 @@ function apply (newSettings) {
 // Media events don't bubble but do pass the window in the capture phase.
 // Nothing here runs on DOM changes, so pages without media pay for a few idle listeners.
 window.addEventListener('play', onPlay, true)
-window.addEventListener('encrypted', e => {
-	encrypted.add(e.target)
-	if (!excluded) report('protected')
-}, true)
+window.addEventListener('encrypted', e => onEncrypted(e.target), true)
+
+// Media already routed can't play its keys: the background then keeps the tab's next pages off Web Audio
+function onEncrypted (el) {
+	encrypted.add(el)
+	if (!excluded) report(sources.has(el) ? 'keys-late' : 'protected')
+}
 
 // Media outside the document (new Audio(), shadow roots) never reaches the window listener,
 // so the page's own play() points us at it
@@ -293,15 +308,22 @@ exportFunction(function () {
 const pageSetMediaKeys = pageMedia.setMediaKeys
 exportFunction(function (keys) {
 	try {
-		if (keys) {
-			encrypted.add(this)
-			if (!excluded) report('protected')
-		}
+		if (keys) onEncrypted(this)
 	} catch (err) {
 		reporter.capture(err, { level: 'warning' })
 	}
 	return pageSetMediaKeys.call(this, keys)
 }, pageMedia, { defineAs: 'setMediaKeys' })
+
+// EME only exists in secure contexts
+const pageAccess = window.wrappedJSObject.MediaKeySystemAccess?.prototype
+const pageCreateKeys = pageAccess?.createMediaKeys
+if (pageAccess) {
+	exportFunction(function () {
+		keysMade = true
+		return pageCreateKeys.call(this)
+	}, pageAccess, { defineAs: 'createMediaKeys' })
+}
 
 const pageAudio = window.wrappedJSObject.AudioContext.prototype
 const pageCapture = pageAudio.createMediaElementSource
@@ -316,6 +338,17 @@ exportFunction(function (el) {
 	}
 	return node
 }, pageAudio, { defineAs: 'createMediaElementSource' })
+
+// The background registers a call to this for excluded sites' top frames. It runs right after this script and
+// before any of the page's, so the page never sees a wrapper. Including the site again before a reload only
+// gets the media element.volume, since nothing saw what the page captured meanwhile.
+function untouched () {
+	excluded = unwrapped = true
+	pageMedia.play = pagePlay
+	pageMedia.setMediaKeys = pageSetMediaKeys
+	if (pageAccess) pageAccess.createMediaKeys = pageCreateKeys
+	pageAudio.createMediaElementSource = pageCapture
+}
 
 // Settings sent while the page sat in the back-forward cache never reached it,
 // and the background forgot its limits when the tab navigated away
