@@ -38,19 +38,19 @@
   ],
   "commands": {
     "volume-up": {
-      "suggested_key": { "default": "Alt+Shift+Up" },
+      "suggested_key": { "default": "Alt+Shift+Up", "mac": "MacCtrl+Shift+Up" },
       "description": "Volume up"
     },
     "volume-down": {
-      "suggested_key": { "default": "Alt+Shift+Down" },
+      "suggested_key": { "default": "Alt+Shift+Down", "mac": "MacCtrl+Shift+Down" },
       "description": "Volume down"
     },
     "mute": {
-      "suggested_key": { "default": "Alt+Shift+M" },
+      "suggested_key": { "default": "Alt+Shift+M", "mac": "MacCtrl+Shift+M" },
       "description": "Mute or unmute"
     },
     "reset": {
-      "suggested_key": { "default": "Alt+Shift+0" },
+      "suggested_key": { "default": "Alt+Shift+0", "mac": "MacCtrl+Shift+0" },
       "description": "Reset"
     }
   },
