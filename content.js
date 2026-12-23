@@ -9,7 +9,7 @@ const pageOwned = new WeakSet()
 const reported = new Set()
 let ctx = null
 let collected = false
-let gainNode, panNode, splitNode, mergeNode, originalChannels
+let gainNode, limiter, panNode, splitNode, mergeNode, originalChannels
 let settings = { gain: 1, pan: 0, mono: false, flip: false, seq: 0 }
 
 function isDefault (s) {
@@ -130,13 +130,20 @@ function onPlay (e) {
 function setupContext () {
 	ctx = new AudioContext()
 	gainNode = ctx.createGain()
+	// Only in the chain above gain 1, where the boost would otherwise clip
+	limiter = ctx.createDynamicsCompressor()
+	limiter.threshold.value = 0
+	limiter.knee.value = 0
+	limiter.ratio.value = 20
+	limiter.attack.value = 0.001
+	limiter.release.value = 0.1
 	panNode = ctx.createStereoPanner()
 	splitNode = ctx.createChannelSplitter(2)
 	mergeNode = ctx.createChannelMerger(2)
 	splitNode.connect(mergeNode, 0, 1)
 	splitNode.connect(mergeNode, 1, 0)
 	mergeNode.connect(ctx.destination)
-	gainNode.connect(panNode)
+	limiter.connect(panNode)
 	originalChannels = ctx.destination.channelCount
 	ctx.addEventListener('statechange', _ => {
 		if (ctx.state === 'running') for (const el of known) route(el)
@@ -162,6 +169,8 @@ function apply (newSettings) {
 	}
 	resume()
 	gainNode.gain.value = settings.gain
+	gainNode.disconnect()
+	gainNode.connect(settings.gain > 1 ? limiter : panNode)
 	panNode.pan.value = settings.pan
 	ctx.destination.channelCount = settings.mono ? 1 : originalChannels
 	panNode.disconnect()
