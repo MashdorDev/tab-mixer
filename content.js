@@ -124,6 +124,8 @@ function route (el) {
 	if (held(el)) return
 	const crossOrigin = isCrossOrigin(el)
 	if (crossOrigin) report('cross-origin')
+	// Captured by the page while its site was excluded
+	if (pageOwned.has(el)) report('page-audio')
 	// Once captured an element can't be released, so one that later switches to a cross-origin src stays silent
 	if (sources.has(el) || crossOrigin === null) return
 	// A suspended context would silence the element until the next user gesture
@@ -176,9 +178,10 @@ function collect (root) {
 	}
 }
 
+// An excluded site's media is still tracked, without touching it, so including the site again finds it
 const onPlay = reporter.guard(e => {
-	if (excluded) return
 	track(e.target)
+	if (excluded) return
 	if (ctx) {
 		resume()
 		route(e.target)
@@ -268,9 +271,8 @@ function apply (newSettings) {
 // Nothing here runs on DOM changes, so pages without media pay for a few idle listeners.
 window.addEventListener('play', onPlay, true)
 window.addEventListener('encrypted', e => {
-	if (excluded) return
 	encrypted.add(e.target)
-	report('protected')
+	if (!excluded) report('protected')
 }, true)
 
 // Media outside the document (new Audio(), shadow roots) never reaches the window listener,
@@ -279,7 +281,7 @@ const pageMedia = window.wrappedJSObject.HTMLMediaElement.prototype
 const pagePlay = pageMedia.play
 exportFunction(function () {
 	try {
-		if (!excluded) this.addEventListener('play', onPlay)
+		this.addEventListener('play', onPlay)
 	} catch (err) {
 		reporter.capture(err, { level: 'warning' })
 	}
@@ -290,9 +292,9 @@ exportFunction(function () {
 const pageSetMediaKeys = pageMedia.setMediaKeys
 exportFunction(function (keys) {
 	try {
-		if (keys && !excluded) {
+		if (keys) {
 			encrypted.add(this)
-			report('protected')
+			if (!excluded) report('protected')
 		}
 	} catch (err) {
 		reporter.capture(err, { level: 'warning' })
@@ -305,10 +307,9 @@ const pageCapture = pageAudio.createMediaElementSource
 exportFunction(function (el) {
 	const node = pageCapture.call(this, el)
 	try {
-		if (!excluded) {
-			track(el)
-			onPageCapture(el)
-		}
+		track(el)
+		if (excluded) pageOwned.add(el)
+		else onPageCapture(el)
 	} catch (err) {
 		reporter.capture(err, { level: 'warning' })
 	}

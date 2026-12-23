@@ -49,7 +49,8 @@ def test_excluded_site_is_left_alone(b):
     seq = b.set(tid, gain=3)['seq']
     p = poll(lambda: b.probe(tid), lambda p: p['settings']['seq'] >= seq)
     assert p['settings']['excluded'] is True and p['settings']['gain'] == 1, p
-    assert p['ctx'] is None and p['known'] == 0 and p['reported'] == [], p
+    # Tracked so including the site finds it, but never routed or reported
+    assert p['ctx'] is None and p['known'] == 1 and p['volumes'] == [1] and p['reported'] == [], p
     # Back in: the tab gets the gain it was set to
     b.send({'type': 'include', 'host': 'localhost'})
     b.wait_gain(tid, 3)
