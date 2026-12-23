@@ -140,6 +140,9 @@ function setupContext () {
 	limiter.attack.value = 0.001
 	limiter.release.value = 0.1
 	panNode = ctx.createStereoPanner()
+	// Mono sources would get the mono pan law, 3 dB down in each channel at center. Upmixed, they keep their
+	// level at center and, like centered stereo, sum into one channel at full left or right.
+	panNode.channelCountMode = 'explicit'
 	splitNode = ctx.createChannelSplitter(2)
 	mergeNode = ctx.createChannelMerger(2)
 	splitNode.connect(mergeNode, 0, 1)
