@@ -17,7 +17,8 @@ from selenium.webdriver.firefox.options import Options
 from selenium.webdriver.firefox.service import Service
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(HERE)
+# The extension under test; TABMX_EXT points the suite at another checkout
+REPO = os.environ.get('TABMX_EXT') or os.path.dirname(HERE)
 SITE = os.path.join(HERE, 'site')
 # Fixed so the suite knows the moz-extension:// URLs before the add-on is installed
 UUID = '5b1f6c3e-7a2d-4c1e-9f0a-3d8e2b6c4a17'
