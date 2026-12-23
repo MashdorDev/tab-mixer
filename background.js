@@ -168,6 +168,8 @@ function update (tid, state) {
 
 browser.runtime.onMessage.addListener((msg, sender) => {
 	if (msg.type === 'get') {
+		// Without a tab id it's a content script asking for its own tab; an extension page has none
+		if (msg.tabId === undefined && !sender.tab) return
 		const tab = msg.tabId === undefined ? Promise.resolve(sender.tab) : browser.tabs.get(msg.tabId)
 		return tab.then(tab => resolve(tab.id, tab.url)).then(settingsOf)
 	}
