@@ -7,7 +7,6 @@ import math
 import os
 import shutil
 import struct
-import tempfile
 import threading
 import time
 import wave

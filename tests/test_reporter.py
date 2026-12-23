@@ -2,7 +2,7 @@
 so nothing ever reaches the real one."""
 import time
 
-from helpers import GLITCHTIP
+from helpers import GLITCHTIP, poll
 
 CONSENT = "{ data_collection: ['technicalAndInteraction'] }"
 
@@ -51,9 +51,6 @@ def test_reports_go_out_with_consent(b):
     grant(b, True)
     try:
         report(b, 'forwarded with consent')
-        deadline = time.monotonic() + 5
-        while not glitchtip_connects(b) and time.monotonic() < deadline:
-            time.sleep(0.1)
-        assert glitchtip_connects(b) == [f'{GLITCHTIP}:443']
+        assert poll(lambda: glitchtip_connects(b)) == [f'{GLITCHTIP}:443']
     finally:
         grant(b, False)
