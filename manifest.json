@@ -9,7 +9,8 @@
       "id": "soundfixer@dorzairi.com",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
-        "required": ["none"]
+        "required": ["none"],
+        "optional": ["technicalAndInteraction"]
       }
     }
   },
@@ -23,12 +24,12 @@
     "<all_urls>"
   ],
   "background": {
-    "scripts": ["background.js"]
+    "scripts": ["reporter.js", "background.js"]
   },
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "js": ["reporter.js", "content.js"],
       "all_frames": true,
       "match_about_blank": true,
       "run_at": "document_start"

@@ -1,5 +1,7 @@
 'use strict'
 
+reporter.init('popup')
+
 const elementsList = document.getElementById('elements-list')
 const elementsTpl = document.getElementById('elements-tpl')
 const nodes = new Map()
@@ -15,7 +17,10 @@ function send (tid, key, value) {
 	}
 	inFlight.set(k, null)
 	browser.runtime.sendMessage({ type: 'set', tabId: tid, settings: { [key]: value } })
-		.catch(err => console.error(`tab ${tid}`, err))
+		.catch(err => {
+			console.error(`tab ${tid}`, err)
+			reporter.capture(err)
+		})
 		.then(_ => {
 			const pending = inFlight.get(k)
 			inFlight.delete(k)
@@ -141,7 +146,10 @@ function render () {
 			if (elementsList.children[i] !== node)
 				elementsList.insertBefore(node, elementsList.children[i] || null)
 		})
-	}).catch(err => console.error(err)).then(_ => {
+	}).catch(err => {
+		console.error(err)
+		reporter.capture(err)
+	}).then(_ => {
 		rendering = false
 		if (renderAgain) {
 			renderAgain = false
@@ -153,3 +161,4 @@ function render () {
 browser.tabs.onUpdated.addListener(render, { properties: ['audible', 'title', 'favIconUrl', 'mutedInfo', 'status', 'discarded'] })
 browser.tabs.onRemoved.addListener(render)
 render()
+reporter.bindConsent(document.getElementById('send-reports'))

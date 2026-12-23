@@ -1,5 +1,7 @@
 'use strict'
 
+reporter.init('background')
+
 const defaults = { gain: 1, pan: 0, mono: false, flip: false, seq: 0 }
 // Settings live in the tab's session data, which Firefox keeps across reloads, discards and moves
 // between windows, and carries over to the new tab id after undo close tab or a browser restart.
@@ -36,7 +38,10 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 				.catch(err => console.debug(`tab ${msg.tabId}`, err))
 			// No frameId: every frame of the tab gets it
 			browser.tabs.sendMessage(msg.tabId, { type: 'apply', settings: state })
-				.catch(err => console.debug(`tab ${msg.tabId}`, err))
+				.catch(err => {
+					console.debug(`tab ${msg.tabId}`, err)
+					reporter.capture(err, { level: 'warning' })
+				})
 			return state
 		})
 	}

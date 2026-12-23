@@ -1,5 +1,7 @@
 'use strict'
 
+reporter.init('content')
+
 // Media that played in this frame, plus what was in the DOM when the settings first changed
 const known = new Set()
 const sources = new WeakMap()
@@ -115,7 +117,7 @@ function collect (root) {
 	}
 }
 
-function onPlay (e) {
+const onPlay = reporter.guard(e => {
 	track(e.target)
 	if (ctx) {
 		resume()
@@ -125,7 +127,7 @@ function onPlay (e) {
 	} else if (isCrossOrigin(e.target)) {
 		report('cross-origin')
 	}
-}
+})
 
 function setupContext () {
 	ctx = new AudioContext()
@@ -190,7 +192,7 @@ exportFunction(function () {
 	try {
 		this.addEventListener('play', onPlay)
 	} catch (err) {
-		console.debug('Tab Mixer', err)
+		reporter.capture(err, { level: 'warning' })
 	}
 	return pagePlay.call(this)
 }, pageMedia, { defineAs: 'play' })
@@ -203,7 +205,7 @@ exportFunction(function (el) {
 		track(el)
 		onPageCapture(el)
 	} catch (err) {
-		console.debug('Tab Mixer', err)
+		reporter.capture(err, { level: 'warning' })
 	}
 	return node
 }, pageAudio, { defineAs: 'createMediaElementSource' })
@@ -212,13 +214,13 @@ exportFunction(function (el) {
 // and the background forgot its limits when the tab navigated away
 window.addEventListener('pageshow', e => {
 	if (!e.persisted) return
-	browser.runtime.sendMessage({ type: 'get' }).then(apply)
+	browser.runtime.sendMessage({ type: 'get' }).then(reporter.guard(apply))
 	for (const reason of reported)
 		browser.runtime.sendMessage({ type: 'limited', reason }).catch(_ => {})
 })
 
-browser.runtime.onMessage.addListener(msg => {
+browser.runtime.onMessage.addListener(reporter.guard(msg => {
 	if (msg.type === 'apply') apply(msg.settings)
-})
+}))
 
-browser.runtime.sendMessage({ type: 'get' }).then(apply)
+browser.runtime.sendMessage({ type: 'get' }).then(reporter.guard(apply))
