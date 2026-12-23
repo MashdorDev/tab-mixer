@@ -17,7 +17,17 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every push to `trunk` and ev
 - **Headless Firefox suite**: `tests/run.sh` against Mozilla's Firefox build.
 - **Build .zip**: `web-ext build`, kept as a 14-day artifact. Needs both above.
 
-Nothing in CI publishes or signs.
+On a push to `trunk` three more jobs run:
+
+- **Detect version bump**: compares `manifest.json`'s version with the one trunk had before
+  the push. Only a change lets the next two run.
+- **Publish to Firefox (AMO)**: `web-ext sign --channel listed` with the CHANGELOG section as
+  the version's release notes and `amo-metadata.json` as the listing. It submits and ends; AMO
+  reviews the version afterwards. Without the `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` secrets it
+  logs a warning and publishes nothing; re-running that push's workflow once they are set
+  submits it.
+- **GitHub Release**: tags `v<version>` with the CHANGELOG section as notes, the build .zip and,
+  if AMO already serves the version, the signed .xpi.
 
 ## Build locally
 
@@ -41,10 +51,14 @@ A release PR does four things:
   once after the update);
 - passes `web-ext lint` and the suite.
 
+Merging it to `trunk` is the release: CI submits the version to AMO and creates the GitHub
+release (see CI above). A merge that leaves the version alone publishes nothing, and AMO
+refuses a version number it already has, so every release needs a new one.
+
 `node tools/release-notes.mjs <version>` prints the version's notes for the GitHub release;
-`--amo` prints them as AMO metadata. Signing and uploading are done by hand, see README.md.
-Once AMO has approved the version, `tools/release.sh <version>` downloads the signed XPI and
-creates the GitHub release; its header says what it needs and checks.
+`--amo amo-metadata.json` prints the AMO metadata CI submits. A version uploaded by hand instead
+gets its GitHub release from `tools/release.sh <version>` once AMO has approved it; its header says
+what it needs and checks.
 
 The icons are drawn in `docs/images/icon.svg` and rendered to `icons/icon-<size>.png` with
 `rsvg-convert -w <size> -h <size>` at 32, 48, 64, 96 and 128.
