@@ -10,6 +10,8 @@ const nodes = new Map()
 // so a slow reply can never land after a newer value
 const inFlight = new Map()
 function send (tid, key, value) {
+	rowSettings.get(tid)[key] = value
+	showStatus(tid)
 	const k = `${tid}/${key}`
 	if (inFlight.has(k)) {
 		inFlight.set(k, { value })
@@ -109,6 +111,7 @@ function createNode (tab, settings) {
 	const icon = node.querySelector('.element-icon')
 	icon.addEventListener('error', _ => icon.removeAttribute('src'))
 	show(node, settings)
+	rowSettings.set(tid, Object.assign({}, settings))
 	return node
 }
 
@@ -119,27 +122,65 @@ function showUnavailable (node, unavailable) {
 	for (const el of node.querySelectorAll('input, button:not(.element-go)')) el.disabled = unavailable
 }
 
-// Content scripts can't run on Firefox's own pages, addons.mozilla.org, reader view or the PDF viewer.
-// The ping goes unanswered but resolves wherever content.js listens; a discarded tab gets it on reload.
-function checkAvailable (tab, node) {
-	if (tab.discarded) return showUnavailable(node, false)
-	browser.tabs.sendMessage(tab.id, { type: 'ping' }, { frameId: 0 })
-		.then(_ => false, _ => true)
-		.then(unavailable => showUnavailable(node, unavailable))
-}
+// Settings as the row's controls last sent them, per tab id
+const rowSettings = new Map()
+// What else a row's status depends on, per tab id: what the latest render knew ({ limited, media, routed }),
+// the content script's latest answer ({ media } or { unavailable }), and how many checks were sent and answered
+const checks = new Map()
 
 const limitNotes = {
-	'cross-origin': 'Media from another site: volume can only go down',
-	'page-audio': 'This page mixes its own audio: volume can only go down',
+	'cross-origin': 'Media from another site',
+	'page-audio': 'This page mixes its own audio',
 }
 
-// The slider keeps its full range: other media in the same tab, such as the main video next to
-// a cross-origin ad, still gets a boost. One line is enough, both reasons mean the same for it.
-function showLimited (node, reasons) {
-	const reason = Object.keys(limitNotes).find(r => reasons.includes(r))
-	const note = node.querySelector('.element-limited')
-	note.textContent = reason ? limitNotes[reason] : ''
-	note.hidden = !reason
+// One line per row, from the first entry that matches; a new state is one more entry. Every limited
+// reason means the same here, so a new one needs no entry. The slider keeps its full range: other
+// media in the same tab, such as the main video next to a cross-origin ad, can still be routed and boosted.
+const statuses = [
+	{ text: 'Can\'t control this page', warn: true, when: s => s.unavailable },
+	{ text: 'Volume only, can only go down', warn: true, when: s => s.limited.length && !s.routed,
+		title: s => s.limited.map(reason => limitNotes[reason] ?? reason).join('\n') },
+	{ text: 'No media found', when: s => s.media === false },
+	{ text: 'Boosting', when: s => s.settings.gain > 1 },
+	{ text: 'Adjusted', when: s => changed(s.settings) },
+	{ text: 'Default', when: _ => true },
+]
+
+// Until the first check answers, the line stays empty rather than guess
+function showStatus (tid) {
+	const check = checks.get(tid)
+	if (!check?.answer) return
+	const info = Object.assign({ settings: rowSettings.get(tid) }, check.facts, check.answer,
+		{ media: check.facts.media || check.answer.media })
+	const status = statuses.find(s => s.when(info))
+	const line = nodes.get(tid).querySelector('.element-status')
+	line.textContent = status.text
+	line.title = status.title ? status.title(info) : ''
+	line.classList.toggle('element-status-warn', !!status.warn)
+}
+
+// Content scripts can't run on Firefox's own pages, addons.mozilla.org, reader view or the PDF viewer.
+// The top frame answers whether it has media, including media that never played; other frames tell
+// the background once theirs plays. A discarded tab gets the content script back on reload.
+// A page that keeps updating, like YouTube, starts a check on every render, so any answer newer
+// than the one shown applies rather than only the latest.
+function checkStatus (tab, facts) {
+	if (!checks.has(tab.id)) checks.set(tab.id, { sent: 0, answered: 0 })
+	const check = checks.get(tab.id)
+	const n = ++check.sent
+	check.facts = facts
+	showStatus(tab.id)
+	const answer = tab.discarded ? Promise.resolve({}) : browser.tabs.sendMessage(tab.id, { type: 'status' }, { frameId: 0 })
+		// An older content script leaves it unanswered: media unknown
+		.then(reply => ({ media: reply?.media }), _ => ({ unavailable: true }))
+	answer.then(found => {
+		// The row is gone, or a later check already answered
+		if (checks.get(tab.id) !== check || n < check.answered) return
+		check.answered = n
+		check.answer = found
+		showUnavailable(nodes.get(tab.id), !!found.unavailable)
+		showStatus(tab.id)
+	})
 }
 
 function changed (s) {
@@ -162,7 +203,7 @@ function render () {
 		browser.runtime.sendMessage({ type: 'list' }),
 		// Rows are placed on the gain scale, which needs the ceiling
 		prefsReady,
-	]).then(([tabs, [activeTab], { settings: stored, limited }]) => {
+	]).then(([tabs, [activeTab], { settings: stored, limited, media }]) => {
 		// Private tabs are only listed in a private window's popup, so their titles stay out of normal windows.
 		// A shown tab stays until it closes, so a pause can't pull its row from under the cursor;
 		// tabs with changed settings are listed too, since gain 0 makes a tab inaudible.
@@ -174,6 +215,8 @@ function render () {
 			if (!shown.some(tab => tab.id === tid)) {
 				node.remove()
 				nodes.delete(tid)
+				rowSettings.delete(tid)
+				checks.delete(tid)
 			}
 		}
 		shown.forEach((tab, i) => {
@@ -197,8 +240,11 @@ function render () {
 				if (iconUrl) icon.src = iconUrl
 				else icon.removeAttribute('src')
 			}
-			showLimited(node, limited[tab.id] || [])
-			checkAvailable(tab, node)
+			checkStatus(tab, {
+				limited: limited[tab.id] || [],
+				media: tab.audible || tab.id in media || undefined,
+				routed: !!media[tab.id],
+			})
 			// Moving a node under the cursor would cancel a slider drag, so only move it when out of place
 			if (elementsList.children[i] !== node)
 				elementsList.insertBefore(node, elementsList.children[i] || null)
@@ -227,9 +273,11 @@ function showPrefs (changes) {
 	for (const button of maxGainPresets)
 		button.setAttribute('aria-pressed', +button.dataset.max === prefs.maxGain)
 	limiterBox.checked = prefs.limiter
-	for (const node of nodes.values()) {
+	for (const [tid, node] of nodes) {
 		const num = node.querySelector('.element-gain-num')
 		const gain = Math.min(+num.value, prefs.maxGain)
+		rowSettings.get(tid).gain = gain
+		showStatus(tid)
 		num.max = prefs.maxGain
 		num.value = gain.toFixed(2)
 		node.querySelector('.element-gain').value = scales.gain.toPos(gain)
@@ -263,7 +311,7 @@ browser.tabs.onUpdated.addListener(render, { properties: ['audible', 'title', 'f
 browser.tabs.onRemoved.addListener(render)
 // Content scripts' messages reach the popup too, after the background
 browser.runtime.onMessage.addListener(msg => {
-	if (msg.type === 'limited') render()
+	if (msg.type === 'limited' || msg.type === 'media') render()
 })
 render()
 reporter.bindConsent(document.getElementById('send-reports'))

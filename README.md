@@ -6,6 +6,8 @@ Gain goes from 0 to 5x by default; Settings in the popup raises the ceiling up t
 
 Cross-origin `<audio>` and `<video>` (media served from another domain without CORS) would go silent in Web Audio, and media the page already plays through its own Web Audio graph can't be taken over. Tab Mixer sets the element's own volume for those instead, so their volume can only go down: no boost, pan, mono or flip. The popup says so on that tab's row. YouTube gets every control.
 
+Each row in the popup has one status line: Boosting, Adjusted, Default, No media found, "Volume only, can only go down", or "Can't control this page" for Firefox's own pages and others add-ons can't reach.
+
 A tab can still go silent if one of its media elements switches to a cross-origin source after Tab Mixer took it over. Press Reset and reload the tab to get the sound back.
 
 ## Run it

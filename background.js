@@ -12,6 +12,9 @@ const states = new Map()
 // Why some media in a tab only gets volume down: 'cross-origin' or 'page-audio', per tab id.
 // Only true for the page that reported it, so it stays out of the session data.
 const limits = new Map()
+// Whether any frame of a tab has had media, and whether any of it goes through Web Audio:
+// tab id to true once routed, false while only seen. Same lifetime as limits.
+const media = new Map()
 // Global preferences from the popup's settings section
 const prefDefaults = { maxGain: 5, limiter: true }
 const prefs = Object.assign({}, prefDefaults)
@@ -59,12 +62,15 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 			.then(list => ({
 				settings: Object.fromEntries(tabs.map((tab, i) => [tab.id, list[i]])),
 				limited: Object.fromEntries([...limits].map(([tid, reasons]) => [tid, [...reasons]])),
+				media: Object.fromEntries(media),
 			})))
 	}
 	if (msg.type === 'limited' && sender.tab) {
 		if (!limits.has(sender.tab.id)) limits.set(sender.tab.id, new Set())
 		limits.get(sender.tab.id).add(msg.reason)
 	}
+	if (msg.type === 'media' && sender.tab)
+		media.set(sender.tab.id, media.get(sender.tab.id) || msg.routed)
 	if (msg.type === 'set') {
 		return Promise.all([stateOf(msg.tabId), prefsLoaded]).then(([state]) => {
 			Object.assign(state, msg.settings)
@@ -74,6 +80,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 		})
 	}
 })
+
 
 browser.storage.onChanged.addListener((changes, area) => {
 	if (area !== 'local') return
@@ -102,9 +109,13 @@ browser.storage.onChanged.addListener((changes, area) => {
 
 // A new page is loading; a pushState in a loaded page keeps its media and so its limits
 browser.tabs.onUpdated.addListener((tid, change, tab) => {
-	if (tab.status === 'loading') limits.delete(tid)
+	if (tab.status === 'loading') {
+		limits.delete(tid)
+		media.delete(tid)
+	}
 }, { properties: ['url'] })
 browser.tabs.onRemoved.addListener(tid => {
 	states.delete(tid)
 	limits.delete(tid)
+	media.delete(tid)
 })

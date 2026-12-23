@@ -30,6 +30,15 @@ function report (reason) {
 	browser.runtime.sendMessage({ type: 'limited', reason }).catch(_ => {})
 }
 
+// Tells the background once this frame has media, and again once some of it goes through Web Audio.
+// The popup's status reads it for every frame; it only asks the top one.
+let shared = null
+function shareMedia (routed) {
+	if (shared === routed || shared === true) return
+	shared = routed
+	browser.runtime.sendMessage({ type: 'media', routed }).catch(_ => {})
+}
+
 // createMediaElementSource outputs silence for cross-origin media loaded without CORS.
 // null while the element has no source yet.
 function isCrossOrigin (el) {
@@ -75,6 +84,7 @@ function route (el) {
 		const source = ctx.createMediaElementSource(el)
 		sources.set(el, source)
 		source.connect(gainNode)
+		shareMedia(true)
 		const v = volumes.get(el)
 		if (v) {
 			volumes.delete(el)
@@ -105,6 +115,7 @@ function track (el) {
 	for (const old of known)
 		if (!old.isConnected && old.paused) known.delete(old)
 	known.add(el)
+	shareMedia(false)
 }
 
 // querySelectorAll doesn't look inside shadow roots
@@ -218,10 +229,15 @@ window.addEventListener('pageshow', e => {
 	browser.runtime.sendMessage({ type: 'get' }).then(reporter.guard(apply))
 	for (const reason of reported)
 		browser.runtime.sendMessage({ type: 'limited', reason }).catch(_ => {})
+	if (shared !== null)
+		browser.runtime.sendMessage({ type: 'media', routed: shared }).catch(_ => {})
 })
 
 browser.runtime.onMessage.addListener(reporter.guard(msg => {
 	if (msg.type === 'apply') apply(msg.settings)
+	// Media that never played isn't known yet; an older content script leaves this unanswered
+	if (msg.type === 'status')
+		return Promise.resolve({ media: known.size > 0 || document.querySelector('video, audio') !== null })
 }))
 
 browser.runtime.sendMessage({ type: 'get' }).then(reporter.guard(apply))
