@@ -28,12 +28,34 @@ function send (tid, key, value) {
 		})
 }
 
+// Global preferences, from the background so the defaults live in one place
+const prefs = {}
+
+// The gain slider runs 0 to 1: its left half is 0 to 1x, its right half 1x to the ceiling on a
+// log scale, so 0 to 2x keeps fine control at 50x. Two steps either side of the middle snap to 1x.
+const scales = {
+	gain: {
+		toValue: pos => {
+			if (Math.abs(pos - 0.5) < 0.011) return 1
+			const gain = pos < 0.5 ? pos * 2 : prefs.maxGain ** ((pos - 0.5) * 2)
+			return Math.round(gain * 100) / 100
+		},
+		toPos: gain => {
+			gain = Math.min(gain, prefs.maxGain)
+			return gain <= 1 ? gain / 2 : 0.5 + Math.log(gain) / Math.log(prefs.maxGain) / 2
+		},
+	},
+	pan: { toValue: pos => pos, toPos: value => value },
+}
+
 function bindRange (node, tid, key) {
 	const range = node.querySelector(`.element-${key}`)
 	const num = node.querySelector(`.element-${key}-num`)
+	const scale = scales[key]
 	range.addEventListener('input', function () {
-		num.value = (+this.value).toFixed(2)
-		send(tid, key, +this.value)
+		const value = scale.toValue(+this.value)
+		num.value = value.toFixed(2)
+		send(tid, key, value)
 	})
 	num.addEventListener('input', function () {
 		// Cleared field mid-edit, not a 0 to apply
@@ -42,14 +64,14 @@ function bindRange (node, tid, key) {
 			this.value = this.getAttribute('max')
 		if (+this.value < +this.getAttribute('min'))
 			this.value = this.getAttribute('min')
-		range.value = this.value
+		range.value = scale.toPos(+this.value)
 		send(tid, key, +this.value)
 	})
 }
 
 function show (node, settings) {
 	for (const key of ['gain', 'pan']) {
-		node.querySelector(`.element-${key}`).value = settings[key]
+		node.querySelector(`.element-${key}`).value = scales[key].toPos(settings[key])
 		node.querySelector(`.element-${key}-num`).value = (+settings[key]).toFixed(2)
 	}
 	node.querySelector('.element-mono').checked = settings.mono
@@ -60,6 +82,7 @@ function createNode (tab, settings) {
 	const tid = tab.id
 	const node = document.createElement('li')
 	node.appendChild(document.importNode(elementsTpl.content, true))
+	node.querySelector('.element-gain-num').max = prefs.maxGain
 	bindRange(node, tid, 'gain')
 	bindRange(node, tid, 'pan')
 	for (const key of ['mono', 'flip']) {
@@ -137,6 +160,8 @@ function render () {
 		browser.tabs.query({}),
 		browser.tabs.query({ currentWindow: true, active: true }),
 		browser.runtime.sendMessage({ type: 'list' }),
+		// Rows are placed on the gain scale, which needs the ceiling
+		prefsReady,
 	]).then(([tabs, [activeTab], { settings: stored, limited }]) => {
 		// Private tabs are only listed in a private window's popup, so their titles stay out of normal windows.
 		// A shown tab stays until it closes, so a pause can't pull its row from under the cursor;
@@ -189,6 +214,50 @@ function render () {
 		}
 	})
 }
+
+const maxGainNum = document.getElementById('max-gain')
+const maxGainPresets = document.querySelectorAll('.max-gain button')
+const limiterBox = document.getElementById('limiter')
+
+// The gain scale depends on the ceiling, so every slider moves too. The background clamps
+// the tabs above a lowered ceiling; the rows show the clamped gain straight away.
+function showPrefs (changes) {
+	Object.assign(prefs, changes)
+	maxGainNum.value = prefs.maxGain
+	for (const button of maxGainPresets)
+		button.setAttribute('aria-pressed', +button.dataset.max === prefs.maxGain)
+	limiterBox.checked = prefs.limiter
+	for (const node of nodes.values()) {
+		const num = node.querySelector('.element-gain-num')
+		const gain = Math.min(+num.value, prefs.maxGain)
+		num.max = prefs.maxGain
+		num.value = gain.toFixed(2)
+		node.querySelector('.element-gain').value = scales.gain.toPos(gain)
+	}
+}
+
+function savePrefs (changes) {
+	showPrefs(changes)
+	browser.storage.local.set(changes).catch(err => {
+		console.error(err)
+		reporter.capture(err)
+	})
+}
+
+for (const button of maxGainPresets)
+	button.addEventListener('click', _ => savePrefs({ maxGain: +button.dataset.max }))
+// On change, not input: typing 20 would set a ceiling of 2 on the way and clamp tabs to it
+maxGainNum.addEventListener('change', function () {
+	if (this.value === '') return showPrefs({})
+	savePrefs({ maxGain: Math.min(Math.max(Math.round(+this.value * 100) / 100, 1), 50) })
+})
+limiterBox.addEventListener('change', _ => savePrefs({ limiter: limiterBox.checked }))
+// A popup in another window may change them too
+browser.storage.onChanged.addListener((changes, area) => {
+	if (area !== 'local') return
+	showPrefs(Object.fromEntries(Object.entries(changes).map(([key, change]) => [key, change.newValue])))
+})
+const prefsReady = browser.runtime.sendMessage({ type: 'prefs' }).then(showPrefs)
 
 browser.tabs.onUpdated.addListener(render, { properties: ['audible', 'title', 'favIconUrl', 'mutedInfo', 'status', 'discarded'] })
 browser.tabs.onRemoved.addListener(render)

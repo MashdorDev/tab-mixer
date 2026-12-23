@@ -12,6 +12,12 @@ const states = new Map()
 // Why some media in a tab only gets volume down: 'cross-origin' or 'page-audio', per tab id.
 // Only true for the page that reported it, so it stays out of the session data.
 const limits = new Map()
+// Global preferences from the popup's settings section
+const prefDefaults = { maxGain: 5, limiter: true }
+const prefs = Object.assign({}, prefDefaults)
+const prefsLoaded = browser.storage.local.get(prefDefaults)
+	.then(saved => Object.assign(prefs, saved))
+	.catch(err => reporter.capture(err))
 
 function stateOf (tid) {
 	if (!states.has(tid)) {
@@ -26,9 +32,28 @@ function stateOf (tid) {
 	return states.get(tid)
 }
 
+// The limiter preference rides along with the tab's settings; content.js treats a missing one as on
+function withPrefs (state) {
+	return Object.assign({ limiter: prefs.limiter }, state)
+}
+
+function update (tid, state) {
+	state.seq += 1
+	browser.sessions.setTabValue(tid, 'settings', state)
+		.catch(err => console.debug(`tab ${tid}`, err))
+	// No frameId: every frame of the tab gets it
+	browser.tabs.sendMessage(tid, { type: 'apply', settings: withPrefs(state) })
+		.catch(err => {
+			console.debug(`tab ${tid}`, err)
+			reporter.capture(err, { level: 'warning' })
+		})
+}
+
 browser.runtime.onMessage.addListener((msg, sender) => {
 	if (msg.type === 'get')
-		return stateOf(msg.tabId ?? sender.tab.id)
+		return Promise.all([stateOf(msg.tabId ?? sender.tab.id), prefsLoaded]).then(([state]) => withPrefs(state))
+	if (msg.type === 'prefs')
+		return prefsLoaded.then(_ => prefs)
 	if (msg.type === 'list') {
 		return browser.tabs.query({}).then(tabs => Promise.all(tabs.map(tab => stateOf(tab.id)))
 			.then(list => ({
@@ -41,19 +66,37 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 		limits.get(sender.tab.id).add(msg.reason)
 	}
 	if (msg.type === 'set') {
-		return stateOf(msg.tabId).then(state => {
+		return Promise.all([stateOf(msg.tabId), prefsLoaded]).then(([state]) => {
 			Object.assign(state, msg.settings)
-			state.seq += 1
-			browser.sessions.setTabValue(msg.tabId, 'settings', state)
-				.catch(err => console.debug(`tab ${msg.tabId}`, err))
-			// No frameId: every frame of the tab gets it
-			browser.tabs.sendMessage(msg.tabId, { type: 'apply', settings: state })
-				.catch(err => {
-					console.debug(`tab ${msg.tabId}`, err)
-					reporter.capture(err, { level: 'warning' })
-				})
+			state.gain = Math.min(Math.max(state.gain, 0), prefs.maxGain)
+			update(msg.tabId, state)
 			return state
 		})
+	}
+})
+
+browser.storage.onChanged.addListener((changes, area) => {
+	if (area !== 'local') return
+	for (const key in changes) prefs[key] = changes[key].newValue ?? prefDefaults[key]
+	// A lower ceiling pulls every tab above it down, including tabs only a private popup lists
+	if (changes.maxGain) {
+		browser.tabs.query({}).then(tabs => {
+			for (const tab of tabs) {
+				stateOf(tab.id).then(state => {
+					if (state.gain > prefs.maxGain) {
+						state.gain = prefs.maxGain
+						update(tab.id, state)
+					}
+				})
+			}
+		}).catch(err => reporter.capture(err))
+	}
+	// Pages that never ran a content script, like about:addons, can't take the message
+	if (changes.limiter) {
+		for (const [tid, state] of states) {
+			state.then(state => browser.tabs.sendMessage(tid, { type: 'apply', settings: withPrefs(state) }))
+				.catch(err => console.debug(`tab ${tid}`, err))
+		}
 	}
 })
 

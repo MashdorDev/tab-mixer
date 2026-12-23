@@ -2,7 +2,7 @@
 
 A Firefox extension that sets the volume, pan, mono and left/right flip of each tab separately. Open the popup from any tab to change a tab playing in the background. Each tab keeps its settings across reloads until it is closed.
 
-Gain goes from 0 to 5x. Pages are only routed through Web Audio once a setting differs from the default.
+Gain goes from 0 to 5x by default; Settings in the popup raises the ceiling up to 50x. Above 1x a limiter holds peaks at full scale unless "Prevent clipping" is off. Pages are only routed through Web Audio once a setting differs from the default.
 
 Cross-origin `<audio>` and `<video>` (media served from another domain without CORS) would go silent in Web Audio, and media the page already plays through its own Web Audio graph can't be taken over. Tab Mixer sets the element's own volume for those instead, so their volume can only go down: no boost, pan, mono or flip. The popup says so on that tab's row. YouTube gets every control.
 

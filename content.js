@@ -132,7 +132,7 @@ const onPlay = reporter.guard(e => {
 function setupContext () {
 	ctx = new AudioContext()
 	gainNode = ctx.createGain()
-	// Only in the chain above gain 1, where the boost would otherwise clip
+	// Only in the chain above gain 1, where the boost would otherwise clip, and only with "Prevent clipping" on
 	limiter = ctx.createDynamicsCompressor()
 	limiter.threshold.value = 0
 	limiter.knee.value = 0
@@ -172,7 +172,8 @@ function apply (newSettings) {
 	resume()
 	gainNode.gain.value = settings.gain
 	gainNode.disconnect()
-	gainNode.connect(settings.gain > 1 ? limiter : panNode)
+	// A message without the limiter key keeps it on
+	gainNode.connect(settings.gain > 1 && settings.limiter !== false ? limiter : panNode)
 	panNode.pan.value = settings.pan
 	ctx.destination.channelCount = settings.mono ? 1 : originalChannels
 	panNode.disconnect()

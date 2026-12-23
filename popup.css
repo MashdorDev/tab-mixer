@@ -187,7 +187,7 @@ label input[type=range] {
 	width: 100%;
 	margin: 0;
 }
-label input[type=number], .element-reset {
+label input[type=number], .element-reset, .max-gain button, #max-gain {
 	background: var(--field);
 	color: inherit;
 	border-radius: 4px;
@@ -200,7 +200,7 @@ label input[type=number] {
 	font-variant-numeric: tabular-nums;
 	appearance: textfield;
 }
-label input[type=number]:focus, .element-reset:focus-visible {
+label input[type=number]:focus, .element-reset:focus-visible, .max-gain button:focus-visible, #max-gain:focus {
 	outline: 2px solid var(--accent);
 	outline-offset: -1px;
 }
@@ -208,11 +208,11 @@ label input[type=number]:focus, .element-reset:focus-visible {
 	flex: none;
 	color: var(--muted);
 }
-.element-reset:hover {
+.element-reset:hover, .max-gain button:hover {
 	color: var(--text);
 	border-color: var(--muted);
 }
-.element-reset:active {
+.element-reset:active, .max-gain button:active {
 	background: var(--line);
 }
 
@@ -229,6 +229,58 @@ label input[type=number]:focus, .element-reset:focus-visible {
 	margin: 0;
 }
 .checkboxes label span {
+	color: inherit;
+}
+
+#settings {
+	flex: none;
+	border-bottom: 1px solid var(--line);
+}
+#settings summary {
+	padding: 0.5rem 0.75rem;
+	color: var(--muted);
+	cursor: pointer;
+}
+#settings summary:hover, #settings[open] summary {
+	color: var(--text);
+}
+#settings summary:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}
+.max-gain {
+	display: flex;
+	align-items: center;
+	gap: 0.3rem;
+	padding: 0 0.75rem 0.4rem;
+}
+.max-gain span {
+	flex: 1;
+	color: var(--muted);
+}
+.max-gain button {
+	color: var(--muted);
+	font-variant-numeric: tabular-nums;
+}
+.max-gain button[aria-pressed=true] {
+	color: var(--accent);
+	border-color: var(--accent);
+}
+#max-gain {
+	width: 3.4rem;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	appearance: textfield;
+}
+#settings label {
+	display: flex;
+	gap: 0.3rem;
+	padding: 0 0.75rem 0.6rem;
+}
+#settings label input {
+	margin: 0;
+}
+#settings label span {
 	color: inherit;
 }
 

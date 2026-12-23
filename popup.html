@@ -24,8 +24,8 @@
 			<p class="element-limited" hidden></p>
 			<label>
 				<span>Gain</span>
-				<input type="range" class="element-gain" min="0" max="5" step="0.05" />
-				<input type="number" class="element-gain-num" value="1" min="0" max="5" step="0.05">
+				<input type="range" class="element-gain" min="0" max="1" step="0.005" />
+				<input type="number" class="element-gain-num" value="1" min="0" max="5" step="0.01">
 			</label>
 			<label>
 				<span>Pan</span>
@@ -45,6 +45,21 @@
 	</template>
 	<ul id="elements-list">
 	</ul>
+	<details id="settings">
+		<summary>Settings</summary>
+		<div class="max-gain" role="group" aria-labelledby="max-gain-label">
+			<span id="max-gain-label">Max gain</span>
+			<button data-max="5">5x</button>
+			<button data-max="10">10x</button>
+			<button data-max="20">20x</button>
+			<button data-max="50">50x</button>
+			<input type="number" id="max-gain" min="1" max="50" step="any" aria-labelledby="max-gain-label" title="Any value from 1 to 50">
+		</div>
+		<label title="Holds loud parts at full scale above 1x, so a boost doesn't distort">
+			<input type="checkbox" id="limiter">
+			<span>Prevent clipping</span>
+		</label>
+	</details>
 	<p class="info">
 		If a tab goes silent after you change a control, press Reset and reload the tab.
 	</p>
