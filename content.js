@@ -9,10 +9,14 @@ const sources = new WeakMap()
 const volumes = new WeakMap()
 const pageOwned = new WeakSet()
 const reported = new Set()
+// Media the page put under EME (DRM)
+const encrypted = new WeakSet()
 let ctx = null
 let collected = false
 let gainNode, limiter, panNode, splitNode, mergeNode, originalChannels
 let settings = { gain: 1, pan: 0, mono: false, flip: false, seq: 0 }
+// The user listed the tab's site as one Tab Mixer leaves alone
+let excluded = false
 
 function isDefault (s) {
 	return s.gain == 1 && s.pan == 0 && !s.mono && !s.flip
@@ -65,7 +69,33 @@ function onVolumeChange () {
 	}
 }
 
+// Encrypted media comes out of a MediaElementAudioSourceNode as silence, so it only ever gets element.volume.
+// Whether media is encrypted shows once its first data loads, which can be after play(): nothing is routed before.
+function held (el) {
+	if (sources.has(el)) return false
+	if (excluded) {
+		// Neutral settings: hands back the page's own volume
+		setVolume(el)
+		return true
+	}
+	if (el.readyState < el.HAVE_CURRENT_DATA) {
+		el.addEventListener('loadeddata', onLoaded)
+		return true
+	}
+	if (el.mediaKeys || encrypted.has(el)) {
+		report('protected')
+		setVolume(el)
+		return true
+	}
+	return false
+}
+
+const onLoaded = reporter.guard(function () {
+	if (ctx) route(this)
+})
+
 function route (el) {
+	if (held(el)) return
 	const crossOrigin = isCrossOrigin(el)
 	if (crossOrigin) report('cross-origin')
 	// Once captured an element can't be released, so one that later switches to a cross-origin src stays silent
@@ -118,6 +148,7 @@ function collect (root) {
 }
 
 const onPlay = reporter.guard(e => {
+	if (excluded) return
 	track(e.target)
 	if (ctx) {
 		resume()
@@ -158,6 +189,7 @@ function setupContext () {
 function apply (newSettings) {
 	if (newSettings.seq < settings.seq) return
 	settings = newSettings
+	excluded = settings.excluded === true
 	if (!ctx) {
 		if (isDefault(settings)) return
 		// Media already there when the settings first change; anything later is caught when it plays
@@ -184,6 +216,11 @@ function apply (newSettings) {
 // Media events don't bubble but do pass the window in the capture phase.
 // Nothing here runs on DOM changes, so pages without media pay for a few idle listeners.
 window.addEventListener('play', onPlay, true)
+window.addEventListener('encrypted', e => {
+	if (excluded) return
+	encrypted.add(e.target)
+	report('protected')
+}, true)
 
 // Media outside the document (new Audio(), shadow roots) never reaches the window listener,
 // so the page's own play() points us at it
@@ -191,20 +228,36 @@ const pageMedia = window.wrappedJSObject.HTMLMediaElement.prototype
 const pagePlay = pageMedia.play
 exportFunction(function () {
 	try {
-		this.addEventListener('play', onPlay)
+		if (!excluded) this.addEventListener('play', onPlay)
 	} catch (err) {
 		reporter.capture(err, { level: 'warning' })
 	}
 	return pagePlay.call(this)
 }, pageMedia, { defineAs: 'play' })
 
+// Pages usually give media its keys before it loads, and the encrypted event misses media in shadow roots
+const pageSetMediaKeys = pageMedia.setMediaKeys
+exportFunction(function (keys) {
+	try {
+		if (keys && !excluded) {
+			encrypted.add(this)
+			report('protected')
+		}
+	} catch (err) {
+		reporter.capture(err, { level: 'warning' })
+	}
+	return pageSetMediaKeys.call(this, keys)
+}, pageMedia, { defineAs: 'setMediaKeys' })
+
 const pageAudio = window.wrappedJSObject.AudioContext.prototype
 const pageCapture = pageAudio.createMediaElementSource
 exportFunction(function (el) {
 	const node = pageCapture.call(this, el)
 	try {
-		track(el)
-		onPageCapture(el)
+		if (!excluded) {
+			track(el)
+			onPageCapture(el)
+		}
 	} catch (err) {
 		reporter.capture(err, { level: 'warning' })
 	}
