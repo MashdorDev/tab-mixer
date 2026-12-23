@@ -148,10 +148,10 @@ header .info-opener img {
 .element-unavailable, .element-unavailable * {
 	cursor: default;
 }
-.element-unavailable > label, .element-unavailable .checkboxes, .element-unavailable .element-reset {
+.element-off > label, .element-off .checkboxes, .element-off .element-reset {
 	opacity: 0.4;
 }
-.element-unavailable .element-reset:hover {
+.element-off .element-reset:hover {
 	color: var(--muted);
 	border-color: var(--line);
 }
@@ -163,14 +163,62 @@ header .info-opener img {
 .element-this-tab[hidden] {
 	display: none;
 }
-.element-limited {
+.element-limited, .element-excluded {
 	margin: 0 0 0.3rem;
 	padding-left: calc(16px + 0.5rem);
 	font-size: 11.5px;
 	color: var(--muted);
 }
-.element-limited[hidden] {
+.element-limited[hidden], .element-excluded[hidden] {
 	display: none;
+}
+
+/* Text buttons under the controls, lined up with the checkboxes */
+.element-site {
+	display: flex;
+	gap: 0.9rem;
+	padding: 0.25rem 0 0 3.1rem;
+}
+.element-site[hidden], .element-site button[hidden], .element-exclude-form[hidden], .host-empty[hidden] {
+	display: none;
+}
+.element-site button {
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--muted);
+	font-size: 11.5px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	overflow: hidden;
+	cursor: pointer;
+}
+.element-site button:hover:not(:disabled) {
+	color: var(--text);
+	text-decoration: underline;
+}
+.element-site button:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+.element-site button:disabled {
+	cursor: default;
+	opacity: 0.4;
+}
+.element-remember[aria-pressed=true] {
+	color: var(--accent);
+}
+.element-remember {
+	flex: 0 1 auto;
+}
+.element-exclude {
+	flex: none;
+}
+.element-exclude-form {
+	display: flex;
+	gap: 0.3rem;
+	padding: 0.25rem 0 0 3.1rem;
 }
 
 label {
@@ -187,7 +235,8 @@ label input[type=range] {
 	width: 100%;
 	margin: 0;
 }
-label input[type=number], .element-reset, .max-gain button, #max-gain {
+label input[type=number], .element-reset, .max-gain button, #max-gain, #default-gain,
+.element-exclude-form input, .element-exclude-form button, .host-list input, .host-list button, .host-add input, .host-add button {
 	background: var(--field);
 	color: inherit;
 	border-radius: 4px;
@@ -200,7 +249,9 @@ label input[type=number] {
 	font-variant-numeric: tabular-nums;
 	appearance: textfield;
 }
-label input[type=number]:focus, .element-reset:focus-visible, .max-gain button:focus-visible, #max-gain:focus {
+label input[type=number]:focus, .element-reset:focus-visible, .max-gain button:focus-visible, #max-gain:focus, #default-gain:focus,
+.element-exclude-form input:focus, .element-exclude-form button:focus-visible, .host-list input:focus,
+.host-list button:focus-visible, .host-add input:focus, .host-add button:focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: -1px;
 }
@@ -208,11 +259,11 @@ label input[type=number]:focus, .element-reset:focus-visible, .max-gain button:f
 	flex: none;
 	color: var(--muted);
 }
-.element-reset:hover, .max-gain button:hover {
+.element-reset:hover, .max-gain button:hover, .element-exclude-form button:hover, .host-list button:hover, .host-add button:hover {
 	color: var(--text);
 	border-color: var(--muted);
 }
-.element-reset:active, .max-gain button:active {
+.element-reset:active, .max-gain button:active, .element-exclude-form button:active, .host-list button:active, .host-add button:active {
 	background: var(--line);
 }
 
@@ -282,6 +333,86 @@ label input[type=number]:focus, .element-reset:focus-visible, .max-gain button:f
 }
 #settings label span {
 	color: inherit;
+}
+.pref-row {
+	display: flex;
+	align-items: center;
+	padding: 0 0.75rem 0.6rem;
+}
+.pref-row span {
+	flex: 1;
+	color: var(--muted);
+}
+#default-gain {
+	width: 3.4rem;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	appearance: textfield;
+}
+.pref-heading {
+	margin: 0;
+	padding: 0.35rem 0.75rem 0.25rem;
+	color: var(--muted);
+	font-weight: 600;
+	font-size: 11.5px;
+}
+.host-list {
+	list-style-type: none;
+	margin: 0;
+	padding: 0 0.75rem;
+	max-height: 7.2rem;
+	overflow-y: auto;
+	scrollbar-width: thin;
+}
+.host-list li {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.15rem 0;
+}
+.host-name {
+	flex: 0 1 auto;
+	min-width: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	overflow: hidden;
+}
+.host-detail {
+	flex: 1;
+	min-width: 0;
+	color: var(--muted);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.host-list input {
+	flex: 1;
+	min-width: 0;
+}
+.host-list button, .host-add button, .element-exclude-form button {
+	flex: none;
+	color: var(--muted);
+}
+.element-exclude-form input {
+	flex: 1;
+	min-width: 0;
+}
+.host-empty {
+	margin: 0;
+	padding: 0 0.75rem 0.3rem;
+	font-size: 11.5px;
+	color: var(--muted);
+}
+.host-add {
+	display: flex;
+	gap: 0.3rem;
+	padding: 0.3rem 0.75rem 0.7rem;
+}
+.host-add input {
+	min-width: 0;
+	flex: 1;
+}
+#exclude-host {
+	flex: 1.2;
 }
 
 .info {
