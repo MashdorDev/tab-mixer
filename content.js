@@ -11,11 +11,26 @@ const pageOwned = new WeakSet()
 const reported = new Set()
 let ctx = null
 let collected = false
-let gainNode, limiter, panNode, splitNode, mergeNode, originalChannels
+let gainNode, limiter, clipIn, clipper, panNode, splitNode, mergeNode, originalChannels
 let settings = { gain: 1, pan: 0, mono: false, flip: false, seq: 0 }
+// The limiter overshoots 1 on loud content (1.09 on a full-scale sine at 50x, 1.5 when it starts), so a clipper
+// after it passes everything below CLIP_KNEE untouched and rounds off the rest below 1. The clipper's input is
+// scaled down by CLIP_RANGE so overshoot up to that lands on the curve instead of being cut off at its end.
+const CLIP_KNEE = 0.9
+const CLIP_RANGE = 2
 
 function isDefault (s) {
 	return s.gain == 1 && s.pan == 0 && !s.mono && !s.flip
+}
+
+function clipCurve () {
+	const curve = new Float32Array(4097)
+	for (let i = 0; i < curve.length; i++) {
+		const x = (i / (curve.length - 1) * 2 - 1) * CLIP_RANGE
+		const over = Math.abs(x) - CLIP_KNEE
+		curve[i] = over <= 0 ? x : Math.sign(x) * (CLIP_KNEE + (1 - CLIP_KNEE) * Math.tanh(over / (1 - CLIP_KNEE)))
+	}
+	return curve
 }
 
 function resume () {
@@ -139,13 +154,24 @@ function setupContext () {
 	limiter.ratio.value = 20
 	limiter.attack.value = 0.001
 	limiter.release.value = 0.1
+	clipIn = ctx.createGain()
+	clipIn.gain.value = 1 / CLIP_RANGE
+	clipper = ctx.createWaveShaper()
+	// No oversampling: its filters overshoot the curve's ceiling, and with the limiter in front only content
+	// below about 1.5 kHz reaches the knee, where aliasing measured under 0.01%
+	clipper.curve = clipCurve()
 	panNode = ctx.createStereoPanner()
+	// Mono sources would get the mono pan law, 3 dB down in each channel at center. Upmixed, they keep their
+	// level at center and, like centered stereo, sum into one channel at full left or right.
+	panNode.channelCountMode = 'explicit'
 	splitNode = ctx.createChannelSplitter(2)
 	mergeNode = ctx.createChannelMerger(2)
 	splitNode.connect(mergeNode, 0, 1)
 	splitNode.connect(mergeNode, 1, 0)
 	mergeNode.connect(ctx.destination)
-	limiter.connect(panNode)
+	limiter.connect(clipIn)
+	clipIn.connect(clipper)
+	clipper.connect(panNode)
 	originalChannels = ctx.destination.channelCount
 	ctx.addEventListener('statechange', _ => {
 		if (ctx.state === 'running') for (const el of known) route(el)
