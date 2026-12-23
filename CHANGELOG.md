@@ -12,6 +12,13 @@ Entries from 1.4.1 to 1.8.0 were written afterwards from the git history.
 
 ## [Unreleased]
 
+### Fixed
+
+- An excluded site's row in the popup shows 1x, which is what its pages play at, instead of the tab's saved settings.
+- A long "What's new" note no longer squeezes the tab list down to less than one row.
+- Excluded sites get the page's own media functions from the start, instead of Tab Mixer's wrappers. Including such a site again before a reload only turns its volume down, and the popup says to reload.
+- Video that starts in the clear and gets DRM keys later, like an ad before a protected film, no longer fails to play. Pages that set up DRM keep all media on volume only, and a tab where keys came too late asks for a reload, after which it works.
+
 ## [1.9.0] - 2026-12-23
 
 ### Added
