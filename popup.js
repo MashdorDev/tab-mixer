@@ -1,5 +1,7 @@
 'use strict'
 
+reporter.init('popup')
+
 const elementsList = document.getElementById('elements-list')
 const elementsTpl = document.getElementById('elements-tpl')
 const nodes = new Map()
@@ -103,3 +105,4 @@ function render () {
 browser.tabs.onUpdated.addListener(render, { properties: ['audible', 'title'] })
 browser.tabs.onRemoved.addListener(render)
 render()
+reporter.bindConsent(document.getElementById('send-reports'))

@@ -1,5 +1,7 @@
 'use strict'
 
+reporter.init('content')
+
 const sources = new WeakMap()
 let ctx = null
 let gainNode, panNode, splitNode, mergeNode, originalChannels
@@ -73,20 +75,20 @@ function apply (newSettings) {
 	panNode.connect(settings.flip ? splitNode : ctx.destination)
 }
 
-new MutationObserver(records => {
+new MutationObserver(reporter.guard(records => {
 	if (!ctx) return
 	for (const r of records) {
 		for (const node of r.addedNodes) forEachMedia(node, attach)
 		for (const node of r.removedNodes) forEachMedia(node, el => { if (!el.isConnected) detach(el) })
 	}
-}).observe(document, { childList: true, subtree: true })
+})).observe(document, { childList: true, subtree: true })
 
 // Autoplay policy keeps a context created outside a user gesture suspended
 for (const type of ['pointerdown', 'keydown'])
 	window.addEventListener(type, resume, true)
 
-browser.runtime.onMessage.addListener(msg => {
+browser.runtime.onMessage.addListener(reporter.guard(msg => {
 	if (msg.type === 'apply') apply(msg.settings)
-})
+}))
 
-browser.runtime.sendMessage({ type: 'get' }).then(apply)
+browser.runtime.sendMessage({ type: 'get' }).then(reporter.guard(apply))

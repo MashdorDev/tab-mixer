@@ -1,5 +1,7 @@
 'use strict'
 
+reporter.init('background')
+
 const defaults = { gain: 1, pan: 0, mono: false, flip: false, seq: 0 }
 // Tab ids stay the same across reloads, so the settings survive them.
 // storage.session keeps them across background restarts but not browser restarts.
