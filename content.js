@@ -17,6 +17,8 @@ let gainNode, limiter, clipIn, clipper, panNode, splitNode, leftNode, rightNode,
 let settings = { gain: 1, pan: 0, mono: false, flip: false, seq: 0 }
 // The user listed the tab's site as one Tab Mixer leaves alone
 let excluded = false
+// The page got its own media functions back when it loaded, see untouched()
+let unwrapped = false
 // The limiter overshoots 1 on loud content (1.09 on a full-scale sine at 50x, 1.5 when it starts), so a clipper
 // after it passes everything below CLIP_KNEE untouched and rounds off the rest below 1. The clipper's input is
 // scaled down by CLIP_RANGE so overshoot up to that lands on the curve instead of being cut off at its end.
@@ -101,6 +103,12 @@ function held (el) {
 	if (sources.has(el)) return false
 	if (excluded) {
 		// Neutral settings: hands back the page's own volume
+		setVolume(el)
+		return true
+	}
+	// The page may have captured it into its own graph unseen, and capturing it again would play it twice
+	if (unwrapped) {
+		report('untracked')
 		setVolume(el)
 		return true
 	}
@@ -316,6 +324,16 @@ exportFunction(function (el) {
 	}
 	return node
 }, pageAudio, { defineAs: 'createMediaElementSource' })
+
+// The background registers a call to this for excluded sites' top frames. It runs right after this script and
+// before any of the page's, so the page never sees a wrapper. Including the site again before a reload only
+// gets the media element.volume, since nothing saw what the page captured meanwhile.
+function untouched () {
+	excluded = unwrapped = true
+	pageMedia.play = pagePlay
+	pageMedia.setMediaKeys = pageSetMediaKeys
+	pageAudio.createMediaElementSource = pageCapture
+}
 
 // Settings sent while the page sat in the back-forward cache never reached it,
 // and the background forgot its limits when the tab navigated away

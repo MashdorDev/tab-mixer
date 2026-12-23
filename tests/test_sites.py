@@ -43,7 +43,8 @@ def test_default_gain_applies_where_nothing_is_remembered(b):
 def test_excluded_site_is_left_alone(b):
     b.send({'type': 'exclude', 'host': 'localhost', 'note': 'Has its own mixer'})
     tid = b.open_tab(b.url('tone.html', 'Excluded tone', host='localhost'))
-    row = b.popup().row('Excluded tone', lambda r: r and r['status'].startswith('Excluded'))
+    popup = b.popup()
+    row = popup.row('Excluded tone', lambda r: r and r['status'].startswith('Excluded'))
     assert row['status'] == 'Excluded: Has its own mixer' and row['controlsDisabled'], row
     # A set that still arrives, from a popup opened before the exclusion, never reaches the page
     seq = b.set(tid, gain=3)['seq']
@@ -51,9 +52,31 @@ def test_excluded_site_is_left_alone(b):
     assert p['settings']['excluded'] is True and p['settings']['gain'] == 1, p
     # Tracked so including the site finds it, but never routed or reported
     assert p['ctx'] is None and p['known'] == 1 and p['volumes'] == [1] and p['reported'] == [], p
-    # Back in: the tab gets the gain it was set to
+    # The page's scripts only ever saw its own media functions
+    assert p['untouched'] is True, p
+    # Back in without a reload: the page may have captured its media unseen, so volume only
     b.send({'type': 'include', 'host': 'localhost'})
-    b.wait_gain(tid, 3)
+    b.set(tid, gain=0.5)
+    p = poll(lambda: b.probe(tid), lambda p: p['volumes'] == [0.5])
+    assert p['volumes'] == [0.5] and p['routed'] == 0 and p['reported'] == ['untracked'], p
+    row = popup.row('Excluded tone', lambda r: r and r['status'].startswith('Volume'))
+    assert row['statusTitle'] == 'Excluded when the page loaded: reload the tab to boost it', row
+    # After a reload the tab gets the gain it was set to
+    b.set(tid, gain=3)
+    b.reload(tid)
+    assert b.wait_gain(tid, 3)['untouched'] is False
+
+
+def test_only_excluded_sites_get_their_own_media_functions_back(b):
+    b.send({'type': 'exclude', 'host': 'localhost', 'note': ''})
+    excluded = b.open_tab(b.url('tone.html', 'Excluded page', host='localhost'))
+    normal = b.open_tab('tone.html', 'Normal page')
+    assert b.probe(excluded)['untouched'] is True
+    assert b.probe(normal)['untouched'] is False
+    # Removing the exclusion takes the registration with it
+    b.send({'type': 'include', 'host': 'localhost'})
+    b.reload(excluded)
+    assert poll(lambda: b.probe(excluded))['untouched'] is False
 
 
 def test_excluding_a_changed_tab_turns_its_settings_neutral(b):

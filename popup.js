@@ -206,6 +206,7 @@ const limitNotes = {
 	'cross-origin': 'Media from another site',
 	'page-audio': 'This page mixes its own audio',
 	'protected': 'Protected video',
+	'untracked': 'Excluded when the page loaded: reload the tab to boost it',
 }
 
 // One line per row, from the first entry that matches; a new state is one more entry, and text may be

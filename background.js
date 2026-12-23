@@ -141,9 +141,34 @@ function forget (host) {
 	})
 }
 
+// The top frames of excluded sites get the page's own media functions back before any of its scripts run:
+// this runs right after content.js, in the same scope. Frames that load before it's registered, and other
+// frames of an excluded tab, keep content.js's wrappers, which only call through while the site is excluded.
+let untouched = Promise.resolve(null)
+function registerUntouched () {
+	const hosts = Object.keys(prefs.excluded)
+	untouched = untouched.then(old => {
+		old?.unregister()
+		if (!hosts.length) return null
+		return browser.contentScripts.register({
+			// *.example.com covers example.com too; an IPv6 address has no subdomains
+			matches: hosts.map(host => `*://${host.startsWith('[') ? host : `*.${host}`}/*`),
+			js: [{ code: 'untouched()' }],
+			runAt: 'document_start',
+		})
+	}).catch(err => {
+		reporter.capture(err)
+		return null
+	})
+}
+prefsLoaded.then(registerUntouched)
+
 function exclude (host, note) {
 	if (!host) return
+	// A new note for a host already excluded matches the same pages
+	const added = !Object.hasOwn(prefs.excluded, host)
 	save({ excluded: Object.assign({}, prefs.excluded, { [host]: note ?? '' }) })
+	if (added) registerUntouched()
 	resend()
 }
 
@@ -151,6 +176,7 @@ function include (host) {
 	const excluded = Object.assign({}, prefs.excluded)
 	delete excluded[host]
 	save({ excluded })
+	registerUntouched()
 	resend()
 }
 
