@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<!-- Promo video caption band, 1280x72, under the browser window: ?text=<caption> -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    html, body { margin: 0; width: 1280px; height: 72px; overflow: hidden; }
+    body {
+      display: flex; align-items: center; gap: 16px; padding: 0 32px; box-sizing: border-box;
+      background: #131b2e; color: #ffffff;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 26px; font-weight: 600; letter-spacing: -0.01em;
+    }
+    img { width: 36px; height: 36px; }
+  </style>
+</head>
+<body>
+  <img src="../../docs/images/icon.svg" alt=""><span id="text"></span>
+  <script>document.getElementById("text").textContent = new URLSearchParams(location.search).get("text")</script>
+</body>
+</html>
