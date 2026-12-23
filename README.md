@@ -2,7 +2,7 @@
 
 A Firefox extension that sets the volume, pan, mono and left/right flip of each tab separately. Open the popup from any tab to change a tab playing in the background. Each tab keeps its settings across reloads until it is closed.
 
-Gain goes from 0 to 5x by default; Settings in the popup raises the ceiling up to 50x. Above 1x a limiter followed by a soft clipper keeps peaks under full scale unless "Prevent clipping" is off. Pan works as a balance: it turns the far channel down and never makes the tab louder. Pages are only routed through Web Audio once a setting differs from the default.
+Gain goes from 0 to 5x by default; the Settings page (the Settings button in the popup, or about:addons) raises the ceiling up to 50x. Above 1x a limiter followed by a soft clipper keeps peaks under full scale unless "Prevent clipping" is off. Pan works as a balance: it turns the far channel down and never makes the tab louder. Pages are only routed through Web Audio once a setting differs from the default.
 
 "Remember for <site>" on a row makes new tabs on that site start with the row's settings, and Settings has a default gain for sites with nothing remembered. A change made in a tab, from the popup or a shortcut, stays with that tab while it stays on the site. "Don't touch this site" excludes a site (and its subdomains) with an optional note: Tab Mixer leaves its pages alone until it is removed from the list in Settings. Private tabs are never remembered.
 
@@ -28,7 +28,9 @@ Bump `version` in `manifest.json` before each signing.
 
 ## Run the tests
 
-`tests/run.sh` runs the suite in headless Firefox (Python 3; it sets up `tests/.venv` on the first run). Add `--youtube` for the online YouTube check, or `-k popup` to run one area.
+`tests/run.sh` runs the suite in headless Firefox (Python 3; it sets up `tests/.venv` on the first run). Add `--youtube` for the online YouTube check, or `-k popup` to run one area. `npm test` runs the unit tests for the update note.
+
+Changes are in `CHANGELOG.md`, the release steps in `CONTRIBUTING.md`, and what the add-on stores and sends in `PRIVACY.md`.
 
 ## Credit
 
