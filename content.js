@@ -11,7 +11,7 @@ const pageOwned = new WeakSet()
 const reported = new Set()
 let ctx = null
 let collected = false
-let gainNode, limiter, clipIn, clipper, panNode, splitNode, mergeNode, originalChannels
+let gainNode, limiter, clipIn, clipper, panNode, splitNode, leftNode, rightNode, mergeNode, originalChannels
 let settings = { gain: 1, pan: 0, mono: false, flip: false, seq: 0 }
 // The limiter overshoots 1 on loud content (1.09 on a full-scale sine at 50x, 1.5 when it starts), so a clipper
 // after it passes everything below CLIP_KNEE untouched and rounds off the rest below 1. The clipper's input is
@@ -160,14 +160,20 @@ function setupContext () {
 	// No oversampling: its filters overshoot the curve's ceiling, and with the limiter in front only content
 	// below about 1.5 kHz reaches the knee, where aliasing measured under 0.01%
 	clipper.curve = clipCurve()
-	panNode = ctx.createStereoPanner()
-	// Mono sources would get the mono pan law, 3 dB down in each channel at center. Upmixed, they keep their
-	// level at center and, like centered stereo, sum into one channel at full left or right.
+	// Pan is a balance: it turns the far channel down and never mixes one channel into the other.
+	// StereoPanner sums both channels into the near one, which doubles centered content at full left or right.
+	// This gain node upmixes mono to both channels so it keeps its level at center; the splitter's own
+	// upmix would leave the right channel silent.
+	panNode = ctx.createGain()
+	panNode.channelCount = 2
 	panNode.channelCountMode = 'explicit'
 	splitNode = ctx.createChannelSplitter(2)
+	leftNode = ctx.createGain()
+	rightNode = ctx.createGain()
 	mergeNode = ctx.createChannelMerger(2)
-	splitNode.connect(mergeNode, 0, 1)
-	splitNode.connect(mergeNode, 1, 0)
+	panNode.connect(splitNode)
+	splitNode.connect(leftNode, 0)
+	splitNode.connect(rightNode, 1)
 	mergeNode.connect(ctx.destination)
 	limiter.connect(clipIn)
 	clipIn.connect(clipper)
@@ -200,10 +206,15 @@ function apply (newSettings) {
 	gainNode.disconnect()
 	// A message without the limiter key keeps it on
 	gainNode.connect(settings.gain > 1 && settings.limiter !== false ? limiter : panNode)
-	panNode.pan.value = settings.pan
+	// Same curve StereoPanner gives the far channel
+	const far = Math.cos(Math.abs(settings.pan) * Math.PI / 2)
+	leftNode.gain.value = settings.pan > 0 ? far : 1
+	rightNode.gain.value = settings.pan < 0 ? far : 1
 	ctx.destination.channelCount = settings.mono ? 1 : originalChannels
-	panNode.disconnect()
-	panNode.connect(settings.flip ? splitNode : ctx.destination)
+	leftNode.disconnect()
+	rightNode.disconnect()
+	leftNode.connect(mergeNode, 0, settings.flip ? 1 : 0)
+	rightNode.connect(mergeNode, 0, settings.flip ? 0 : 1)
 	for (const el of known) route(el)
 }
 
