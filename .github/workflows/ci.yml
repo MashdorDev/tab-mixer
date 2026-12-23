@@ -1,0 +1,78 @@
+name: CI
+
+# The checks run locally before a release, on every push and pull request.
+# Nothing here publishes anything, so it needs no secrets and only read access.
+
+on:
+  push:
+    branches: [trunk]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit tests
+        run: npm test
+      # A version bump without its CHANGELOG section would reach users with no notes
+      - name: CHANGELOG has a section for this version
+        run: node tools/release-notes.mjs "$(node -p "require('./manifest.json').version")" > /dev/null
+      # AMO rejects an upload with linter errors
+      - name: web-ext lint
+        run: npx --yes web-ext@8 lint
+
+  suite:
+    name: Headless Firefox suite
+    runs-on: ubuntu-latest
+    # About a minute locally; the cap still catches a hang
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Mozilla's tarball rather than the distro's snap, which can't read the temporary
+      # profile directories the suite builds. The add-on is installed as a temporary one,
+      # so release Firefox is enough.
+      - name: Install Firefox
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libdbus-glib-1-2
+          sudo apt-get install -y --no-install-recommends libasound2t64 || sudo apt-get install -y --no-install-recommends libasound2
+          curl -fsSL "https://download.mozilla.org/?product=firefox-latest-ssl&os=linux64&lang=en-US" -o "$RUNNER_TEMP/firefox.tar.xz"
+          tar -xf "$RUNNER_TEMP/firefox.tar.xz" -C "$RUNNER_TEMP"
+          echo "FIREFOX=$RUNNER_TEMP/firefox/firefox" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/firefox/firefox" --version
+      - name: Run the suite
+        run: tests/run.sh
+
+  build:
+    name: Build .zip
+    runs-on: ubuntu-latest
+    needs: [lint, suite]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: web-ext build
+        run: npx --yes web-ext@8 build --overwrite-dest
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: extension-build-${{ github.sha }}
+          path: web-ext-artifacts/*.zip
+          retention-days: 14

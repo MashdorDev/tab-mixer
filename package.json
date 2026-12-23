@@ -1,0 +1,11 @@
+{
+  "name": "tab-mixer",
+  "private": true,
+  "type": "commonjs",
+  "description": "Repo tooling only. The extension has no dependencies and no build step; this file exists so node --test resolves module semantics from the repo.",
+  "scripts": {
+    "test": "node --test tests/",
+    "lint": "web-ext lint",
+    "build": "web-ext build --overwrite-dest"
+  }
+}
