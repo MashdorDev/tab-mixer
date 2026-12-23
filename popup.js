@@ -131,13 +131,17 @@ const checks = new Map()
 const limitNotes = {
 	'cross-origin': 'Media from another site',
 	'page-audio': 'This page mixes its own audio',
+	'protected': 'Protected video',
 }
 
-// One line per row, from the first entry that matches; a new state is one more entry. Every limited
-// reason means the same here, so a new one needs no entry. The slider keeps its full range: other
-// media in the same tab, such as the main video next to a cross-origin ad, can still be routed and boosted.
+// One line per row, from the first entry that matches; a new state is one more entry, and text may be
+// a function of the facts. Every limited reason means the same here, so a new one needs no entry. The
+// slider keeps its full range: other media in the same tab, such as the main video next to a
+// cross-origin ad, can still be routed and boosted.
 const statuses = [
 	{ text: 'Can\'t control this page', warn: true, when: s => s.unavailable },
+	// excluded is the site's note, '' when it has none
+	{ text: s => `Excluded: ${s.excluded || 'Tab Mixer leaves this site alone'}`, when: s => s.excluded !== undefined },
 	{ text: 'Volume only, can only go down', warn: true, when: s => s.limited.length && !s.routed,
 		title: s => s.limited.map(reason => limitNotes[reason] ?? reason).join('\n') },
 	{ text: 'No media found', when: s => s.media === false },
@@ -154,7 +158,7 @@ function showStatus (tid) {
 		{ media: check.facts.media || check.answer.media })
 	const status = statuses.find(s => s.when(info))
 	const line = nodes.get(tid).querySelector('.element-status')
-	line.textContent = status.text
+	line.textContent = typeof status.text === 'function' ? status.text(info) : status.text
 	line.title = status.title ? status.title(info) : ''
 	line.classList.toggle('element-status-warn', !!status.warn)
 }
@@ -203,7 +207,7 @@ function render () {
 		browser.runtime.sendMessage({ type: 'list' }),
 		// Rows are placed on the gain scale, which needs the ceiling
 		prefsReady,
-	]).then(([tabs, [activeTab], { settings: stored, limited, media }]) => {
+	]).then(([tabs, [activeTab], { settings: stored, limited, media, excluded = {} }]) => {
 		// Private tabs are only listed in a private window's popup, so their titles stay out of normal windows.
 		// A shown tab stays until it closes, so a pause can't pull its row from under the cursor;
 		// tabs with changed settings are listed too, since gain 0 makes a tab inaudible.
@@ -244,6 +248,8 @@ function render () {
 				limited: limited[tab.id] || [],
 				media: tab.audible || tab.id in media || undefined,
 				routed: !!media[tab.id],
+				// The list's excluded maps a tab to the exclusion entry covering it, whose note is in prefs
+				excluded: excluded[tab.id] && (prefs.excluded?.[excluded[tab.id]] ?? ''),
 			})
 			// Moving a node under the cursor would cancel a slider drag, so only move it when out of place
 			if (elementsList.children[i] !== node)
