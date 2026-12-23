@@ -1,7 +1,7 @@
 """Per-site memory, the default gain, excluded sites and protected (DRM) media."""
 from pytest import approx
 
-from helpers import poll
+from helpers import ROW, poll
 
 # Shortcuts step the gain along powers of 1.25; the first stop above 2x
 STEP_ABOVE_2 = 1.25 ** 4
@@ -64,8 +64,18 @@ def test_excluding_a_changed_tab_turns_its_settings_neutral(b):
     p = poll(lambda: b.probe(tid), lambda p: p['settings'].get('excluded'))
     assert p['gain'] == 1 and p['settings']['pan'] == 0, p
     assert b.measure(tid)['ratio'] == approx(1, rel=0.05)
-    assert b.popup().row('Changed then excluded', lambda r: r and r['status'])['status'] == \
-        'Excluded: Tab Mixer leaves this site alone'
+    # The row shows what the page plays at, not the settings the tab keeps for when the site is included again
+    popup = b.popup()
+    row = popup.row('Changed then excluded', lambda r: r and r['status'])
+    assert row['status'] == 'Excluded: Tab Mixer leaves this site alone', row
+    assert (row['gain'], row['pos'], row['pan'], row['controlsDisabled']) == ('1.00', 0.5, '0.00', True), row
+    way_back = popup.js(ROW + "const x = li.querySelector('.element-exclude'); return [x.textContent, x.disabled, x.hidden]",
+                        'Changed then excluded')
+    assert way_back == ['Use Tab Mixer here', False, False], way_back
+    b.send({'type': 'include', 'host': 'localhost'})
+    b.wait_gain(tid, 2)
+    row = popup.row('Changed then excluded', lambda r: r['gain'] == '2.00' and not r['controlsDisabled'])
+    assert (row['gain'], row['pan'], row['status']) == ('2.00', '0.50', 'Boosting'), row
 
 
 def test_clear_key_protected_media_plays_with_volume_only(b):

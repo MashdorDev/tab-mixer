@@ -354,6 +354,8 @@ class Popup:
                 goDisabled: li.querySelector('.element-go').disabled,
                 gain: gain.value,
                 gainMax: gain.max,
+                pan: li.querySelector('.element-pan-num').value,
+                mono: li.querySelector('.element-mono').checked,
                 pos: +li.querySelector('.element-gain').value,
             }""", title), ok, timeout)
 
