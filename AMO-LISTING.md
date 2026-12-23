@@ -50,14 +50,14 @@ Tab Mixer changes a tab's sound without you opening the popup on that tab: from 
 
 **Privacy**
 
-Your settings and the sites you remember or exclude stay in your browser. There are no analytics, no tracking and no ads. The one exception is error reports, which are off until you tick "Send error reports" and Firefox asks you to allow technical and interaction data. A report holds the error message and where in Tab Mixer's own code it happened, with any lines from web pages' code left out, and never a page address, a tab title or anything you play. At most 5 reports go out per browser session, without cookies or a referrer; the server discards your IP address and deletes reports on GlitchTip's default 90-day schedule. Full policy: [privacy policy](PRIVACY_POLICY_URL).
+Your settings and the sites you remember or exclude stay in your browser. There are no analytics, no tracking and no ads. The one exception is error reports, which are off until you tick "Send error reports" and Firefox asks you to allow technical and interaction data. A report holds the error message and where in Tab Mixer's own code it happened, with any lines from web pages' code left out, and never a page address, a tab title or anything you play. At most 5 reports go out per browser session, without cookies or a referrer; the server discards your IP address and deletes reports on GlitchTip's default 90-day schedule. Full policy: [privacy policy](https://addons.mozilla.org/firefox/addon/tab-mixer-volume/privacy/).
 
 **Source code and bug reports**
 
 [github.com/MashdorDev/tab-mixer](https://github.com/MashdorDev/tab-mixer). Released under the Unlicense, like SoundFixer.
 ```
 
-Before pasting, replace `PRIVACY_POLICY_URL` with the AMO privacy page (AMO serves the policy text pasted in its own field at `/addon/<slug>/privacy/`) or the La Suite page Dor picks. "Send error reports" is on the options page in 1.9.0, opened from the popup's Settings button.
+Submitted to AMO on 2026-12-23 as https://addons.mozilla.org/firefox/addon/tab-mixer-volume/ (slug `tab-mixer-volume`); the privacy policy is the body of `PRIVACY.md`, pasted into AMO's field.
 
 ## Categories and tags
 
