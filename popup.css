@@ -34,8 +34,15 @@ body, html {
 	box-sizing: border-box;
 }
 
+/* Firefox caps popups at 600px; past that only the tab list scrolls */
 #elements-pane {
 	width: 360px;
+	max-height: 580px;
+	display: flex;
+	flex-direction: column;
+}
+header, .info {
+	flex: none;
 }
 
 header {
@@ -75,6 +82,9 @@ header .info-opener img {
 	background: var(--row);
 	border-top: 1px solid var(--line);
 	border-bottom: 1px solid var(--line);
+	min-height: 0;
+	overflow-y: auto;
+	scrollbar-width: thin;
 }
 #elements-list li {
 	padding: 0.6rem 0.75rem 0.5rem;
@@ -109,6 +119,16 @@ header .info-opener img {
 }
 .element-not-playing {
 	opacity: 0.55;
+}
+.element-unavailable, .element-unavailable * {
+	cursor: default;
+}
+.element-unavailable > label, .element-unavailable .checkboxes, .element-unavailable .element-reset {
+	opacity: 0.4;
+}
+.element-unavailable .element-reset:hover {
+	color: var(--muted);
+	border-color: var(--line);
 }
 .element-this-tab {
 	flex: none;
