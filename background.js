@@ -57,7 +57,10 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 	}
 })
 
-browser.tabs.onUpdated.addListener(tid => limits.delete(tid), { properties: ['url'] })
+// A new page is loading; a pushState in a loaded page keeps its media and so its limits
+browser.tabs.onUpdated.addListener((tid, change, tab) => {
+	if (tab.status === 'loading') limits.delete(tid)
+}, { properties: ['url'] })
 browser.tabs.onRemoved.addListener(tid => {
 	states.delete(tid)
 	limits.delete(tid)
