@@ -53,3 +53,10 @@ def test_excluded_site_is_untouched(b):
     b.send({'type': 'include', 'host': 'localhost'})
     state = b.state(tid)
     assert state['gain'] == 1 and not state['own'], state
+
+
+def test_popup_lists_the_bindings_by_key_names(b):
+    os = b.call('return (await browser.runtime.getPlatformInfo()).os')
+    keys = b.popup().js("return [...document.querySelectorAll('#shortcuts kbd')].map(k => k.textContent)")
+    modifier = 'Control+Shift+' if os == 'mac' else 'Alt+Shift+'
+    assert keys == [modifier + key for key in COMMANDS.values()]

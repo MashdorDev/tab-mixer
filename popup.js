@@ -492,7 +492,8 @@ browser.commands.getAll().then(commands => {
 		const keys = document.createElement('dd')
 		name.textContent = command.description
 		if (command.shortcut) {
-			keys.appendChild(document.createElement('kbd')).textContent = command.shortcut
+			// MacCtrl is the manifest's name for the Control key on macOS
+			keys.appendChild(document.createElement('kbd')).textContent = command.shortcut.replace('MacCtrl', 'Control')
 		} else {
 			keys.textContent = 'Not set'
 		}
