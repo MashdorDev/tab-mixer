@@ -6,7 +6,8 @@
   "description": "Lets you fix annoying sound problems in YouTube videos and such. Like audio in one channel only, too quiet or too loud",
   "browser_specific_settings": {
     "gecko": {
-      "id": "soundfixer@unrelenting.technology"
+      "id": "soundfixer@unrelenting.technology",
+      "strict_min_version": "115.0"
     }
   },
   "icons": {
@@ -14,8 +15,21 @@
     "48": "icon.svg"
   },
   "permissions": [
-    "activeTab",
-    "webNavigation"
+    "tabs",
+    "storage",
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_start"
+    }
   ],
   "browser_action": {
     "default_icon": "icon.svg",

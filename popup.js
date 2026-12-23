@@ -1,282 +1,105 @@
 'use strict'
 
-let tid = 0
-const frameMap = new Map()
 const elementsList = document.getElementById('elements-list')
-const allElements = document.getElementById('all-elements')
-const indivElements = document.getElementById('individual-elements')
 const elementsTpl = document.getElementById('elements-tpl')
+const nodes = new Map()
 
-function applySettings (fid, elid, newSettings) {
-	return browser.tabs.executeScript(tid, { frameId: fid, code: `(function () {
-		const el = document.querySelector('[data-x-soundfixer-id="${elid}"]')
-		if (!el.xSoundFixerContext) {
-			el.xSoundFixerContext = new AudioContext()
-			el.xSoundFixerGain = el.xSoundFixerContext.createGain()
-			el.xSoundFixerPan = el.xSoundFixerContext.createStereoPanner()
-			el.xSoundFixerSplit = el.xSoundFixerContext.createChannelSplitter(2)
-			el.xSoundFixerMerge = el.xSoundFixerContext.createChannelMerger(2)
-			el.xSoundFixerSource = el.xSoundFixerContext.createMediaElementSource(el)
-			el.xSoundFixerSource.connect(el.xSoundFixerGain)
-			el.xSoundFixerGain.connect(el.xSoundFixerPan)
-			el.xSoundFixerPan.connect(el.xSoundFixerContext.destination)
-			el.xSoundFixerOriginalChannels = el.xSoundFixerContext.destination.channelCount
-		}
-		const newSettings = ${JSON.stringify(newSettings)}
-		if ('gain' in newSettings) {
-			el.xSoundFixerGain.gain.value = newSettings.gain
-		}
-		if ('pan' in newSettings) {
-			el.xSoundFixerPan.pan.value = newSettings.pan
-		}
-		if ('mono' in newSettings) {
-			el.xSoundFixerContext.destination.channelCount = newSettings.mono ? 1 : el.xSoundFixerOriginalChannels
-		}
-		if ('flip' in newSettings) {
-			el.xSoundFixerFlipped = newSettings.flip
-			el.xSoundFixerMerge.disconnect()
-			el.xSoundFixerPan.disconnect()
-			if (el.xSoundFixerFlipped) {
-				el.xSoundFixerPan.connect(el.xSoundFixerSplit)
-				el.xSoundFixerSplit.connect(el.xSoundFixerMerge, 0, 1)
-				el.xSoundFixerSplit.connect(el.xSoundFixerMerge, 1, 0)
-				el.xSoundFixerMerge.connect(el.xSoundFixerContext.destination)
-			} else {
-				el.xSoundFixerPan.connect(el.xSoundFixerContext.destination)
-			}
-		}
-		el.xSoundFixerSettings = {
-			gain: el.xSoundFixerGain.gain.value,
-			pan: el.xSoundFixerPan.pan.value,
-			mono: el.xSoundFixerContext.destination.channelCount == 1,
-			flip: el.xSoundFixerFlipped,
-		}
-	})()` })
+// One message in flight per control; values typed meanwhile collapse into the latest one,
+// so a slow reply can never land after a newer value
+const inFlight = new Map()
+function send (tid, key, value) {
+	const k = `${tid}/${key}`
+	if (inFlight.has(k)) {
+		inFlight.set(k, { value })
+		return
+	}
+	inFlight.set(k, null)
+	browser.runtime.sendMessage({ type: 'set', tabId: tid, settings: { [key]: value } })
+		.catch(err => console.error(`tab ${tid}`, err))
+		.then(_ => {
+			const pending = inFlight.get(k)
+			inFlight.delete(k)
+			if (pending) send(tid, key, pending.value)
+		})
 }
 
-browser.tabs.query({ currentWindow: true, active: true }).then(tabs => {
-	tid = tabs[0].id
-	return browser.webNavigation.getAllFrames({ tabId: tid }).then(frames =>
-		Promise.all(frames.map(frame => {
-			const fid = frame.frameId
-			return browser.tabs.executeScript(tid, { frameId: fid, code: `(function () {
-				const result = new Map()
-				for (const el of document.querySelectorAll('video, audio')) {
-					if (!el.hasAttribute('data-x-soundfixer-id')) {
-						el.setAttribute('data-x-soundfixer-id',
-							Math.random().toString(36).substr(2, 10))
-					}
-					result.set(el.getAttribute('data-x-soundfixer-id'), {
-						type: el.tagName.toLowerCase(),
-						isPlaying: (el.currentTime > 0 && !el.paused && !el.ended && el.readyState > 2),
-						settings: el.xSoundFixerSettings
-					})
-				}
-				return result
-			})()` }).then(result => frameMap.set(fid, result[0]))
-			.catch(err => console.error(`tab ${tid} frame ${fid}`, err))
-		}))
-	)
-}).then(_ => {
-	elementsList.textContent = ''
-	let elCount = 0
-	for (const [fid, els] of frameMap) {
-		for (const [elid, el] of els) {
-			const settings = el.settings || {}
-			const node = document.createElement('li')
-			node.appendChild(document.importNode(elementsTpl.content, true))
-			node.dataset.fid = fid
-			node.dataset.elid = elid
-			node.querySelector('.element-label').textContent = `
-				${el.type.charAt(0).toUpperCase() + el.type.slice(1)}
-				${elCount + 1}
-				${fid ? `in frame ${fid}` : ''}
-				${el.isPlaying ? '' : '(not playing)'}
-			`
-			if (!el.isPlaying)
-				node.querySelector('.element-label').classList.add('element-not-playing')
-			const gain = node.querySelector('.element-gain')
-			const gainNumberInput = node.querySelector('.element-gain-num')
-			gain.value = (settings.gain || 1).toFixed(2)
-			gain.parentElement.querySelector('.element-gain-num').value = gain.value
-			gain.addEventListener('input', function () {
-				// We used a function expression thus gain === this
-				applySettings(fid, elid, { gain: this.value })
-				this.parentElement.querySelector('.element-gain-num').value = (+this.value).toFixed(2)
-			})
-			gainNumberInput.addEventListener('input', function () {
-				if (+this.value > +this.getAttribute('max'))
-					this.value = this.getAttribute('max')
-				if (+this.value < +this.getAttribute('min'))
-					this.value = this.getAttribute('min')
-				
-				applySettings(fid, elid, { gain: this.value })
-				this.parentElement.querySelector('.element-gain').value = (+this.value).toFixed(2)
-			})
-			const pan = node.querySelector('.element-pan')
-			const panNumberInput = node.querySelector('.element-pan-num')
-			pan.value = (settings.pan || 0).toFixed(2)
-			pan.parentElement.querySelector('.element-pan-num').value = pan.value
-			pan.addEventListener('input', function () {
-				applySettings(fid, elid, { pan: this.value })
-				this.parentElement.querySelector('.element-pan-num').value = (+this.value).toFixed(2)
-			})
-			panNumberInput.addEventListener('input', function () {
-				if (+this.value > +this.getAttribute('max'))
-					this.value = this.getAttribute('max')
-				if (+this.value < +this.getAttribute('min'))
-					this.value = this.getAttribute('min')
-				
-				applySettings(fid, elid, { pan: this.value })
-				this.parentElement.querySelector('.element-pan').value = (+this.value).toFixed(2)
-			})
-			const mono = node.querySelector('.element-mono')
-			mono.checked = settings.mono || false
-			mono.addEventListener('change', _ => {
-				applySettings(fid, elid, { mono: mono.checked })
-			})
-			const flip = node.querySelector('.element-flip')
-			flip.checked = settings.flip || false
-			flip.addEventListener('change', _ => {
-				applySettings(fid, elid, { flip: flip.checked })
-			})
-			node.querySelector('.element-reset').onclick = function () {
-				gain.value = 1
-				gain.parentElement.querySelector('.element-gain-num').value = '' + gain.value
-				pan.value = 0
-				pan.parentElement.querySelector('.element-pan-num').value = '' + pan.value
-				mono.checked = false
-				flip.checked = false
-				applySettings(fid, elid, { gain: 1, pan: 0, mono: false, flip: false })
-			}
-			elementsList.appendChild(node)
-			elCount += 1
-		}
+function bindRange (node, tid, key) {
+	const range = node.querySelector(`.element-${key}`)
+	const num = node.querySelector(`.element-${key}-num`)
+	range.addEventListener('input', function () {
+		num.value = (+this.value).toFixed(2)
+		send(tid, key, +this.value)
+	})
+	num.addEventListener('input', function () {
+		// Cleared field mid-edit, not a 0 to apply
+		if (this.value === '') return
+		if (+this.value > +this.getAttribute('max'))
+			this.value = this.getAttribute('max')
+		if (+this.value < +this.getAttribute('min'))
+			this.value = this.getAttribute('min')
+		range.value = this.value
+		send(tid, key, +this.value)
+	})
+}
+
+function show (node, settings) {
+	for (const key of ['gain', 'pan']) {
+		node.querySelector(`.element-${key}`).value = settings[key]
+		node.querySelector(`.element-${key}-num`).value = (+settings[key]).toFixed(2)
 	}
-	if (elCount == 0) {
-			allElements.innerHTML = 'No audio/video found in the current tab. Note that some websites do not work because of cross-domain security restrictions.'
-			indivElements.remove()
-		} else {
-			// Simple solution: use the first element's settings for 'All media' controls
-			let firstSettings = { gain: 1, pan: 0, mono: false, flip: false }
-			for (const [, els] of frameMap) {
-				for (const [, el] of els) {
-					if (el.settings) {
-						firstSettings = {
-							gain: el.settings.gain ?? 1,
-							pan: el.settings.pan ?? 0,
-							mono: el.settings.mono ?? false,
-							flip: el.settings.flip ?? false
-						}
-						break
-					}
-				}
-				break
+	node.querySelector('.element-mono').checked = settings.mono
+	node.querySelector('.element-flip').checked = settings.flip
+}
+
+function createNode (tab) {
+	const tid = tab.id
+	const node = document.createElement('li')
+	node.appendChild(document.importNode(elementsTpl.content, true))
+	bindRange(node, tid, 'gain')
+	bindRange(node, tid, 'pan')
+	for (const key of ['mono', 'flip']) {
+		const box = node.querySelector(`.element-${key}`)
+		box.addEventListener('change', _ => send(tid, key, box.checked))
+	}
+	node.querySelector('.element-reset').onclick = function () {
+		const settings = { gain: 1, pan: 0, mono: false, flip: false }
+		show(node, settings)
+		for (const key in settings) send(tid, key, settings[key])
+	}
+	browser.runtime.sendMessage({ type: 'get', tabId: tid }).then(settings => show(node, settings))
+	return node
+}
+
+function render () {
+	return Promise.all([
+		browser.tabs.query({}),
+		browser.tabs.query({ currentWindow: true, active: true }),
+		browser.runtime.sendMessage({ type: 'list' }),
+	]).then(([tabs, [activeTab], stored]) => {
+		// Tabs with changed settings stay listed: gain 0 makes a tab inaudible
+		const shown = tabs.filter(tab => tab.audible || tab.id === activeTab.id ||
+			(stored[tab.id] && (stored[tab.id].gain != 1 || stored[tab.id].pan != 0 || stored[tab.id].mono || stored[tab.id].flip)))
+		for (const [tid, node] of nodes) {
+			if (!shown.some(tab => tab.id === tid)) {
+				node.remove()
+				nodes.delete(tid)
 			}
-			const node = document.createElement('div')
-			node.appendChild(document.importNode(elementsTpl.content, true))
-			node.querySelector('.element-label').textContent = `All media on the page`
-			const gain = node.querySelector('.element-gain')
-			const gainNumberInput = node.querySelector('.element-gain-num')
-			gain.value = (+firstSettings.gain).toFixed(2)
-			gainNumberInput.value = '' + gain.value
-			function applyGain(value) {
-				for (const [fid, els] of frameMap) {
-					for (const [elid, el] of els) {
-						applySettings(fid, elid, { gain: value })
-						const egain = document.querySelector(`[data-fid="${fid}"][data-elid="${elid}"] .element-gain`)
-						if (egain) {
-							egain.value = value
-							egain.parentElement.querySelector('.element-gain-num').value = '' + value
-						}
-					}
-				}
-				gain.value = (+value).toFixed(2)
-				gainNumberInput.value = (+value).toFixed(2)
-			}
-			gain.addEventListener('input', _ => applyGain(gain.value))
-			gainNumberInput.addEventListener('input', function () {
-				if (+this.value > +this.getAttribute('max'))
-					this.value = this.getAttribute('max')
-				if (+this.value < +this.getAttribute('min'))
-					this.value = this.getAttribute('min')
-				applyGain(+this.value)
-			})
-			const pan = node.querySelector('.element-pan')
-			const panNumberInput = node.querySelector('.element-pan-num')
-			pan.value = firstSettings.pan
-		panNumberInput.value = (+firstSettings.pan).toFixed(2)
-			function applyPan(value) {
-				for (const [fid, els] of frameMap) {
-					for (const [elid, el] of els) {
-						applySettings(fid, elid, { pan: value })
-						const epan = document.querySelector(`[data-fid="${fid}"][data-elid="${elid}"] .element-pan`)
-						if (epan) {
-							epan.value = value
-							epan.parentElement.querySelector('.element-pan-num').value = '' + value
-						}
-					}
-				}
-				pan.value = (+value).toFixed(2)
-				panNumberInput.value = (+value).toFixed(2)
-			}
-			pan.addEventListener('input', _ => applyPan(pan.value))
-			panNumberInput.addEventListener('input', function () {
-				if (+this.value > +this.getAttribute('max'))
-					this.value = this.getAttribute('max')
-				if (+this.value < +this.getAttribute('min'))
-					this.value = this.getAttribute('min')
-				applyPan(+this.value)
-			})
-			const mono = node.querySelector('.element-mono')
-			mono.checked = firstSettings.mono
-			mono.addEventListener('change', _ => {
-				for (const [fid, els] of frameMap) {
-					for (const [elid, el] of els) {
-						applySettings(fid, elid, { mono: mono.checked })
-						const emono = document.querySelector(`[data-fid="${fid}"][data-elid="${elid}"] .element-mono`)
-						if (emono) emono.checked = mono.checked
-					}
-				}
-			})
-			const flip = node.querySelector('.element-flip')
-			flip.checked = firstSettings.flip
-			flip.addEventListener('change', _ => {
-				for (const [fid, els] of frameMap) {
-					for (const [elid, el] of els) {
-						applySettings(fid, elid, { flip: flip.checked })
-						const eflip = document.querySelector(`[data-fid="${fid}"][data-elid="${elid}"] .element-flip`)
-						if (eflip) eflip.checked = flip.checked
-					}
-				}
-			})
-			node.querySelector('.element-reset').onclick = function () {
-				gain.value = 1
-				gain.parentElement.querySelector('.element-gain-num').value = '1'
-				pan.value = 0
-				pan.parentElement.querySelector('.element-pan-num').value = '0'
-				mono.checked = false
-				flip.checked = false
-				for (const [fid, els] of frameMap) {
-					for (const [elid, el] of els) {
-						const egain = document.querySelector(`[data-fid="${fid}"][data-elid="${elid}"] .element-gain`)
-						if (egain) {
-							egain.value = 1
-							egain.parentElement.querySelector('.element-gain-num').value = '1'
-						}
-						const epan = document.querySelector(`[data-fid="${fid}"][data-elid="${elid}"] .element-pan`)
-						if (epan) {
-							epan.value = 0
-							epan.parentElement.querySelector('.element-pan-num').value = '0'
-						}
-						const emono = document.querySelector(`[data-fid="${fid}"][data-elid="${elid}"] .element-mono`)
-						if (emono) emono.checked = false
-						const eflip = document.querySelector(`[data-fid="${fid}"][data-elid="${elid}"] .element-flip`)
-						if (eflip) eflip.checked = false
-						applySettings(fid, elid, { gain: 1, pan: 0, mono: false, flip: false })
-					}
-				}
-			}
-			allElements.appendChild(node)
 		}
-})
+		shown.forEach((tab, i) => {
+			if (!nodes.has(tab.id))
+				nodes.set(tab.id, createNode(tab))
+			const node = nodes.get(tab.id)
+			const label = node.querySelector('.element-label')
+			label.textContent = `${tab.title}${tab.id === activeTab.id ? ' (this tab)' : ''}`
+			label.title = tab.title
+			label.classList.toggle('element-not-playing', !tab.audible)
+			// Moving a node under the cursor would cancel a slider drag, so only move it when out of place
+			if (elementsList.children[i] !== node)
+				elementsList.insertBefore(node, elementsList.children[i] || null)
+		})
+	})
+}
+
+browser.tabs.onUpdated.addListener(render, { properties: ['audible', 'title'] })
+browser.tabs.onRemoved.addListener(render)
+render()
