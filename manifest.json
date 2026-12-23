@@ -36,6 +36,24 @@
       "run_at": "document_start"
     }
   ],
+  "commands": {
+    "volume-up": {
+      "suggested_key": { "default": "Alt+Shift+Up" },
+      "description": "Volume up"
+    },
+    "volume-down": {
+      "suggested_key": { "default": "Alt+Shift+Down" },
+      "description": "Volume down"
+    },
+    "mute": {
+      "suggested_key": { "default": "Alt+Shift+M" },
+      "description": "Mute or unmute"
+    },
+    "reset": {
+      "suggested_key": { "default": "Alt+Shift+0" },
+      "description": "Reset"
+    }
+  },
   "browser_action": {
     "default_icon": "icon.svg",
     "default_title": "Tab Mixer",

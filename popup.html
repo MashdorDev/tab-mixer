@@ -21,8 +21,7 @@
 				<span class="element-this-tab" hidden>This tab</span>
 				<button class="element-reset">Reset</button>
 			</div>
-			<p class="element-limited" hidden></p>
-			<p class="element-excluded" hidden></p>
+			<p class="element-status"></p>
 			<label>
 				<span>Gain</span>
 				<input type="range" class="element-gain" min="0" max="1" step="0.005" />
@@ -83,6 +82,9 @@
 			<input type="text" id="exclude-note" maxlength="80" placeholder="Note (optional)" aria-label="Why Tab Mixer should leave it alone">
 			<button>Add</button>
 		</form>
+		<h2 id="shortcuts-label" class="pref-heading">Shortcuts for the current tab</h2>
+		<dl id="shortcuts" aria-labelledby="shortcuts-label"></dl>
+		<p class="shortcuts-note">Change them in about:addons &gt; gear menu &gt; Manage Extension Shortcuts.</p>
 	</details>
 	<p class="info">
 		If a tab goes silent after you change a control, press Reset and reload the tab.
