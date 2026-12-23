@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Tab Mixer settings</title>
+	<link rel="stylesheet" href="ui.css">
+	<style>
+		body { max-width: 680px; padding: 16px 20px 32px; }
+		h1 { font-size: 17px; }
+		.lead { margin: 4px 0 6px; }
+		nav { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 8px; font-size: 12px; }
+		h2 { font-size: 13px; margin: 26px 0 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); }
+		.field { display: grid; grid-template-columns: 170px 1fr; gap: 4px 16px; align-items: start; margin-bottom: 12px; }
+		.field > label, .field > .name { padding-top: 5px; font-weight: 600; }
+		.hint { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+		.hint.block { display: block; font-weight: normal; }
+		.short { max-width: 80px; }
+		.check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; padding-top: 5px; }
+		.check input { margin-top: 3px; }
+		.presets { display: flex; gap: 6px; align-items: center; }
+		.presets button { padding: 4px 10px; font-variant-numeric: tabular-nums; }
+		.presets button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+		.host-list { list-style: none; margin: 0; padding: 0; }
+		.host-list li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+		.host-name { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+		.host-detail { flex: 1; min-width: 0; color: var(--text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+		.host-list input { flex: 1; min-width: 0; padding: 2px 6px; }
+		.host-list button, .host-add button { flex: none; padding: 2px 10px; }
+		.host-empty { margin: 5px 0 0; }
+		.host-empty[hidden] { display: none; }
+		.host-add { display: flex; gap: 6px; margin-top: 8px; }
+		.host-add input { min-width: 0; padding: 2px 6px; }
+		#exclude-host { flex: 1.2; }
+		#exclude-note { flex: 1; }
+		#shortcuts { display: grid; grid-template-columns: max-content auto; gap: 4px 16px; margin: 5px 0 0; }
+		#shortcuts dd { margin: 0; }
+		details { margin-top: 26px; border-top: 1px solid var(--border); padding-top: 12px; }
+		summary { cursor: pointer; font-weight: 600; }
+		#release-notes h3 { font-size: 13px; margin: 14px 0 4px; }
+		#release-notes h3 span { margin-left: 8px; font-weight: normal; font-size: 12px; color: var(--text-muted); }
+		#release-notes ul { margin: 0; padding-left: 18px; }
+	</style>
+</head>
+<body>
+	<h1>Tab Mixer</h1>
+	<p class="lead muted">Sets the volume, pan, mono and left/right flip of each tab from the toolbar popup. Every change here saves as you make it and applies to every tab right away.</p>
+	<nav><a href="#gain">Gain</a><a href="#sites">Sites</a><a href="#keys">Shortcuts</a><a href="#reports">Error reports</a></nav>
+
+	<h2 id="gain">Gain</h2>
+	<div class="field">
+		<span class="name" id="max-gain-label">Max gain</span>
+		<div>
+			<div class="presets" role="group" aria-labelledby="max-gain-label">
+				<button type="button" data-max="5">5x</button>
+				<button type="button" data-max="10">10x</button>
+				<button type="button" data-max="20">20x</button>
+				<button type="button" data-max="50">50x</button>
+				<input type="number" id="max-gain" class="short" min="1" max="50" step="any" aria-labelledby="max-gain-label">
+			</div>
+			<div class="hint">The top of every tab's gain slider, any value from 1 to 50. Lowering it turns down tabs above it.</div>
+		</div>
+	</div>
+	<div class="field">
+		<span class="name">Clipping</span>
+		<label class="check"><input type="checkbox" id="limiter">
+			<span>Prevent clipping<span class="hint block">Holds loud parts at full scale above 1x, so a boost doesn't distort.</span></span></label>
+	</div>
+	<div class="field">
+		<label for="default-gain">Default gain</label>
+		<div><input type="number" id="default-gain" class="short" min="0" max="5" step="0.01">
+			<div class="hint">For new tabs on sites with nothing remembered.</div></div>
+	</div>
+
+	<h2 id="sites">Sites</h2>
+	<div class="field">
+		<span class="name">Remembered</span>
+		<div>
+			<ul id="sites-list" class="host-list"></ul>
+			<p id="sites-empty" class="hint host-empty">None yet. Use "Remember for" on a tab in the popup.</p>
+		</div>
+	</div>
+	<div class="field">
+		<span class="name">Left alone</span>
+		<div>
+			<ul id="excluded-list" class="host-list"></ul>
+			<p id="excluded-empty" class="hint host-empty">None. Tab Mixer leaves these sites and their subdomains untouched.</p>
+			<form id="exclude-add" class="host-add">
+				<input type="text" id="exclude-host" placeholder="netflix.com" aria-label="Site to leave alone">
+				<input type="text" id="exclude-note" maxlength="80" placeholder="Note (optional)" aria-label="Why Tab Mixer should leave it alone">
+				<button>Add</button>
+			</form>
+		</div>
+	</div>
+
+	<h2 id="keys">Shortcuts</h2>
+	<div class="field">
+		<span class="name">Current tab</span>
+		<div>
+			<dl id="shortcuts" aria-label="Shortcuts for the current tab"></dl>
+			<div class="hint">Change them in about:addons &gt; gear menu &gt; Manage Extension Shortcuts.</div>
+		</div>
+	</div>
+
+	<h2 id="reports">Error reports</h2>
+	<div class="field">
+		<span class="name">Reports</span>
+		<label class="check"><input type="checkbox" id="send-reports">
+			<span>Send error reports<span class="hint block">Off by default. Firefox asks you to allow technical and interaction data. A report holds the error and where in Tab Mixer's own code it happened, never a page address, a tab title or anything you play. <a href="https://github.com/MashdorDev/tab-mixer/blob/trunk/PRIVACY.md" target="_blank" rel="noopener">Privacy policy</a>.</span></span></label>
+	</div>
+
+	<details id="release-notes-section" hidden>
+		<summary>Release notes</summary>
+		<div id="release-notes"></div>
+		<p class="hint"><a href="https://github.com/MashdorDev/tab-mixer/blob/trunk/CHANGELOG.md" target="_blank" rel="noopener">Every change, including the ones you would never notice</a></p>
+	</details>
+
+	<script src="reporter.js"></script>
+	<script src="whatsnew.js"></script>
+	<script src="options.js"></script>
+</body>
+</html>

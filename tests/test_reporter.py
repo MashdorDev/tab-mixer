@@ -38,7 +38,7 @@ def test_stub_catches_requests_to_glitchtip(b):
 
 def test_no_reports_without_consent(b):
     assert b.call(f'return await browser.permissions.contains({CONSENT})') is False
-    assert b.popup().js("return document.getElementById('send-reports').checked") is False
+    assert b.options().js("return document.getElementById('send-reports').checked") is False
     # A real error: the background can't message a page without content scripts
     tid = b.open_privileged('about:addons')
     b.set(tid, gain=2)

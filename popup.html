@@ -1,17 +1,26 @@
 <!DOCTYPE html>
-<meta charset="utf-8">
-<meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="popup.css">
-
-<div id="elements-pane">
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Tab Mixer</title>
+	<link rel="stylesheet" href="ui.css">
+	<link rel="stylesheet" href="popup.css">
+</head>
+<body>
 	<header>
-		<picture>
-			<source srcset="icon-inv.svg" media="(prefers-color-scheme: dark)">
-			<img class="logo" src="icon.svg" alt="">
-		</picture>
 		<h1>Tab Mixer</h1>
-		<a href="https://github.com/MashdorDev/tab-mixer" class="info-opener" target="_blank"><img src="github.svg" alt="GitHub" title="Tab Mixer on GitHub"></a>
+		<span id="version" class="muted"></span>
 	</header>
+
+	<section id="whats-new" hidden>
+		<div class="whats-new-head">
+			<h2 id="whats-new-title">What's new</h2>
+			<button id="whats-new-dismiss" type="button" aria-label="Dismiss">&#10005;</button>
+		</div>
+		<ul id="whats-new-list"></ul>
+		<a href="https://github.com/MashdorDev/tab-mixer/blob/trunk/CHANGELOG.md" target="_blank" rel="noopener">Full changelog</a>
+	</section>
+
 	<template id="elements-tpl">
 			<div class="header-row">
 				<button class="element-go">
@@ -54,43 +63,18 @@
 	</template>
 	<ul id="elements-list">
 	</ul>
-	<details id="settings">
-		<summary>Settings</summary>
-		<div class="max-gain" role="group" aria-labelledby="max-gain-label">
-			<span id="max-gain-label">Max gain</span>
-			<button data-max="5">5x</button>
-			<button data-max="10">10x</button>
-			<button data-max="20">20x</button>
-			<button data-max="50">50x</button>
-			<input type="number" id="max-gain" min="1" max="50" step="any" aria-labelledby="max-gain-label" title="Any value from 1 to 50">
-		</div>
-		<label title="Holds loud parts at full scale above 1x, so a boost doesn't distort">
-			<input type="checkbox" id="limiter">
-			<span>Prevent clipping</span>
-		</label>
-		<div class="pref-row" title="Gain for new tabs on sites with nothing remembered">
-			<span id="default-gain-label">Default gain</span>
-			<input type="number" id="default-gain" min="0" max="5" step="0.01" aria-labelledby="default-gain-label">
-		</div>
-		<h2 class="pref-heading">Remembered sites</h2>
-		<ul id="sites-list" class="host-list"></ul>
-		<p id="sites-empty" class="host-empty">None yet. Use "Remember for" on a tab.</p>
-		<h2 class="pref-heading">Sites Tab Mixer leaves alone</h2>
-		<ul id="excluded-list" class="host-list"></ul>
-		<form id="exclude-add" class="host-add">
-			<input type="text" id="exclude-host" placeholder="netflix.com" aria-label="Site to leave alone">
-			<input type="text" id="exclude-note" maxlength="80" placeholder="Note (optional)" aria-label="Why Tab Mixer should leave it alone">
-			<button>Add</button>
-		</form>
-		<h2 id="shortcuts-label" class="pref-heading">Shortcuts for the current tab</h2>
-		<dl id="shortcuts" aria-labelledby="shortcuts-label"></dl>
-		<p class="shortcuts-note">Change them in about:addons &gt; gear menu &gt; Manage Extension Shortcuts.</p>
-	</details>
-	<p class="info">
+
+	<p class="info muted">
 		If a tab goes silent after you change a control, press Reset and reload the tab.
 	</p>
-	<label class="info"><input type="checkbox" id="send-reports"> Send error reports</label>
-</div>
 
-<script src="reporter.js"></script>
-<script src="popup.js"></script>
+	<footer>
+		<a href="https://github.com/MashdorDev/tab-mixer" target="_blank" rel="noopener">GitHub</a>
+		<button id="settings" class="primary">Settings</button>
+	</footer>
+
+	<script src="reporter.js"></script>
+	<script src="whatsnew.js"></script>
+	<script src="popup.js"></script>
+</body>
+</html>

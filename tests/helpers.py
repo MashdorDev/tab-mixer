@@ -88,6 +88,7 @@ def build_extension(dest):
         path = os.path.join(REPO, name)
         if os.path.isfile(path) and not name.startswith('.'):
             shutil.copy(path, dest)
+    shutil.copytree(os.path.join(REPO, 'icons'), os.path.join(dest, 'icons'))
     shutil.copy(os.path.join(HERE, 'probe.js'), dest)
     shutil.copy(os.path.join(HERE, 'control.html'), dest)
     with open(os.path.join(dest, 'manifest.json')) as f:
@@ -264,6 +265,9 @@ class Browser:
     def popup(self):
         return Popup(self)
 
+    def options(self):
+        return OptionsPage(self)
+
     def shortcut(self, tid, command):
         """Brings the tab to the front of its window and fires the key element Firefox built for the command's
         shortcut, which is what its key press does. Returns the shortcut, so a test can check the binding."""
@@ -371,18 +375,36 @@ class Popup:
     def click_go(self, title):
         self.js(ROW + "li.querySelector('.element-go').click()", title)
 
-    def click(self, selector):
-        self.js("document.getElementById('settings').open = true; document.querySelector(args[0]).click()", selector)
-
-    def set_max_gain(self, value):
-        self.js("""
-            document.getElementById('settings').open = true
-            const num = document.getElementById('max-gain')
-            num.value = args[0]
-            num.dispatchEvent(new Event('change'))""", str(value))
-
     def close(self):
         self.js('popup.close()')
 
     def closed(self):
         return self.b.call(POPUP + 'return !popup')
+
+
+OPTIONS = "const options = browser.extension.getViews({ type: 'tab' }).find(v => v.location.pathname === '/options.html');"
+
+
+class OptionsPage:
+    """The options page in a tab of its own, driven through its DOM from the control page like the popup."""
+
+    def __init__(self, browser):
+        self.b = browser
+        self.tid = browser.call("return (await browser.tabs.create({ url: '/options.html', active: false })).id")
+        browser.tabs.append(self.tid)
+        ready = poll(lambda: browser.call(OPTIONS + 'return options?.document.readyState'), lambda s: s == 'complete')
+        assert ready == 'complete', f'options page did not open: {ready}'
+
+    def js(self, body, *args):
+        return self.b.call(OPTIONS + "if (!options) throw new Error('options page is closed');"
+                           'const { document, Event } = options;' + body, *args)
+
+    def click(self, selector):
+        self.js('document.querySelector(args[0]).click()', selector)
+
+    def set_number(self, field, value):
+        """Types into a number field and leaves it, which is when the page saves."""
+        self.js("""
+            const num = document.getElementById(args[0])
+            num.value = args[1]
+            num.dispatchEvent(new Event('change'))""", field, str(value))

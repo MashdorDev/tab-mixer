@@ -270,8 +270,9 @@ browser.commands.onCommand.addListener((command, tab) => {
 browser.storage.onChanged.addListener((changes, area) => {
 	if (area !== 'local') return
 	for (const key in changes) {
-		// Only written here, and the event for an older write can arrive after a newer one
-		if (key === 'sites' || key === 'excluded') continue
+		// Only written here, and the event for an older write can arrive after a newer one.
+		// lastSeenVersion shares the storage area but isn't a preference.
+		if (key === 'sites' || key === 'excluded' || !(key in prefDefaults)) continue
 		prefs[key] = changes[key].newValue ?? prefDefaults[key]
 	}
 	// A lower ceiling pulls every tab above it down, including tabs only a private popup lists
@@ -305,4 +306,19 @@ browser.tabs.onRemoved.addListener(tid => {
 	limits.delete(tid)
 	media.delete(tid)
 	unmuteGains.delete(tid)
+})
+
+// The popup shows release highlights once, diffed against the version the update came from.
+// storage.local, not sync: "has this browser shown it yet" shouldn't be eaten by another machine.
+browser.runtime.onInstalled.addListener(({ reason, previousVersion }) => {
+	const current = browser.runtime.getManifest().version
+	let mark
+	if (reason === 'install') {
+		mark = browser.storage.local.set({ lastSeenVersion: current })
+	} else if (reason === 'update' && previousVersion && previousVersion !== current) {
+		// Two updates before the popup is opened: keep the older mark so the skipped release still shows
+		mark = browser.storage.local.get({ lastSeenVersion: null })
+			.then(({ lastSeenVersion }) => lastSeenVersion || browser.storage.local.set({ lastSeenVersion: previousVersion }))
+	}
+	mark?.catch(err => reporter.capture(err))
 })

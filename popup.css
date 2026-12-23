@@ -1,96 +1,69 @@
-:root {
-	--bg: #efefef;
-	--row: #fafafa;
-	--text: #2e2e2e;
-	--muted: #6a6a6a;
-	--line: #dedede;
-	--field: #ffffff;
-	--accent: #0d7a68;
-	--warn: #a35a00;
-	accent-color: var(--accent);
-}
-@media (prefers-color-scheme: dark) {
-	:root {
-		--bg: #232323;
-		--row: #2e2e2e;
-		--text: #ececec;
-		--muted: #a3a3a3;
-		--line: #3d3d3d;
-		--field: #232323;
-		--accent: #3fbfa6;
-		--warn: #e5a54b;
-	}
-	header .info-opener img {
-		filter: invert(0.95);
-	}
-}
-
-body, html {
-	background: var(--bg);
-	color: var(--text);
-	margin: 0;
-}
-* {
-	font: 13px/1.3 system-ui, sans-serif;
-	user-select: none;
-	box-sizing: border-box;
-}
-
 /* Firefox caps popups at 600px; past that only the tab list scrolls */
-#elements-pane {
+body {
 	width: 360px;
 	max-height: 580px;
 	display: flex;
 	flex-direction: column;
+	user-select: none;
 }
-header, .info {
+header, section, .info, footer {
 	flex: none;
 }
 
 header {
 	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	padding: 12px 14px 8px;
+}
+h1 {
+	font-size: 14px;
+}
+#version {
+	font-size: 11px;
+}
+
+section {
+	padding: 10px 14px;
+	border-top: 1px solid var(--border);
+}
+.whats-new-head {
+	display: flex;
 	align-items: center;
-	gap: 0.5rem;
-	padding: 0.55rem 0.75rem;
+	justify-content: space-between;
 }
-header .logo {
-	display: block;
-	width: 20px;
-	height: 20px;
+#whats-new h2 {
+	font-size: 13px;
 }
-header h1 {
-	flex: 1;
-	margin: 0;
-	font-size: 15px;
-	font-weight: 600;
+#whats-new-dismiss {
+	padding: 0 6px;
+	border: 0;
+	background: none;
+	color: var(--text-muted);
 }
-header .info-opener {
-	display: block;
-	opacity: 0.7;
+#whats-new ul {
+	margin: 4px 0 6px;
+	padding-left: 18px;
 }
-header .info-opener:hover, header .info-opener:focus-visible {
-	opacity: 1;
-}
-header .info-opener img {
-	display: block;
-	width: 18px;
-	height: 18px;
+#whats-new li + li {
+	margin-top: 3px;
 }
 
 #elements-list {
 	list-style-type: none;
 	margin: 0;
 	padding: 0;
-	background: var(--row);
-	border-top: 1px solid var(--line);
-	border-bottom: 1px solid var(--line);
+	border-top: 1px solid var(--border);
 	min-height: 0;
 	overflow-y: auto;
 	scrollbar-width: thin;
 }
+#elements-list:empty {
+	display: none;
+}
 #elements-list li {
-	padding: 0.6rem 0.75rem 0.5rem;
-	border-bottom: 1px solid var(--line);
+	padding: 10px 14px 8px;
+	border-bottom: 1px solid var(--border);
 }
 #elements-list li:last-child {
 	border-bottom-width: 0;
@@ -99,8 +72,8 @@ header .info-opener img {
 .header-row {
 	display: flex;
 	align-items: center;
-	gap: 0.5rem;
-	margin-bottom: 0.35rem;
+	gap: 8px;
+	margin-bottom: 4px;
 }
 /* The negative margin keeps the icon and title where they sit without the hover background */
 .element-go {
@@ -108,24 +81,22 @@ header .info-opener img {
 	min-width: 0;
 	display: flex;
 	align-items: center;
-	gap: 0.5rem;
-	margin: -0.2rem -0.3rem;
-	padding: 0.2rem 0.3rem;
+	gap: 8px;
+	margin: -3px -5px;
+	padding: 3px 5px;
 	border: 0;
 	border-radius: 4px;
 	background: none;
-	color: inherit;
 	text-align: left;
 }
 .element-go:not([aria-disabled=true]), .element-go:not([aria-disabled=true]) * {
 	cursor: pointer;
 }
 .element-go:not([aria-disabled=true]):hover {
-	background: var(--line);
+	background: var(--bg-raised);
 }
-.element-go:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: -1px;
+.element-go[aria-disabled=true] {
+	cursor: default;
 }
 .element-icon {
 	flex: none;
@@ -153,10 +124,6 @@ header .info-opener img {
 .element-off > label, .element-off .checkboxes, .element-off .element-reset {
 	opacity: 0.4;
 }
-.element-off .element-reset:hover {
-	color: var(--muted);
-	border-color: var(--line);
-}
 .element-this-tab {
 	flex: none;
 	font-size: 11px;
@@ -165,13 +132,18 @@ header .info-opener img {
 .element-this-tab[hidden] {
 	display: none;
 }
+.element-reset {
+	flex: none;
+	padding: 2px 8px;
+	font-size: 12px;
+}
 /* Holds its line before the first status arrives, so the row doesn't jump */
 .element-status {
 	min-height: 1lh;
-	margin: 0 0 0.3rem;
-	padding-left: calc(16px + 0.5rem);
-	font-size: 11.5px;
-	color: var(--muted);
+	margin: 0 0 4px;
+	padding-left: 24px;
+	font-size: 12px;
+	color: var(--text-muted);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	overflow: hidden;
@@ -183,10 +155,10 @@ header .info-opener img {
 /* Text buttons under the controls, lined up with the checkboxes */
 .element-site {
 	display: flex;
-	gap: 0.9rem;
-	padding: 0.25rem 0 0 3.1rem;
+	gap: 14px;
+	padding: 4px 0 0 48px;
 }
-.element-site[hidden], .element-site button[hidden], .element-exclude-form[hidden], .host-empty[hidden] {
+.element-site[hidden], .element-site button[hidden], .element-exclude-form[hidden] {
 	display: none;
 }
 .element-site button {
@@ -194,20 +166,15 @@ header .info-opener img {
 	padding: 0;
 	border: 0;
 	background: none;
-	color: var(--muted);
-	font-size: 11.5px;
+	color: var(--text-muted);
+	font-size: 12px;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	overflow: hidden;
-	cursor: pointer;
 }
 .element-site button:hover:not(:disabled) {
 	color: var(--text);
 	text-decoration: underline;
-}
-.element-site button:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: 1px;
 }
 .element-site button:disabled {
 	cursor: default;
@@ -224,231 +191,64 @@ header .info-opener img {
 }
 .element-exclude-form {
 	display: flex;
-	gap: 0.3rem;
-	padding: 0.25rem 0 0 3.1rem;
-}
-
-label {
-	display: grid;
-	grid-template-columns: 2.6rem 1fr 3.4rem;
-	align-items: center;
-	gap: 0.5rem;
-	padding: 0.1rem 0;
-}
-label span {
-	color: var(--muted);
-}
-label input[type=range] {
-	width: 100%;
-	margin: 0;
-}
-label input[type=number], .element-reset, .max-gain button, #max-gain, #default-gain,
-.element-exclude-form input, .element-exclude-form button, .host-list input, .host-list button, .host-add input, .host-add button {
-	background: var(--field);
-	color: inherit;
-	border-radius: 4px;
-	border: 1px solid var(--line);
-	padding: 0.15rem 0.35rem;
-}
-label input[type=number] {
-	width: 100%;
-	text-align: right;
-	font-variant-numeric: tabular-nums;
-	appearance: textfield;
-}
-label input[type=number]:focus, .element-reset:focus-visible, .max-gain button:focus-visible, #max-gain:focus, #default-gain:focus,
-.element-exclude-form input:focus, .element-exclude-form button:focus-visible, .host-list input:focus,
-.host-list button:focus-visible, .host-add input:focus, .host-add button:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: -1px;
-}
-.element-reset {
-	flex: none;
-	color: var(--muted);
-}
-.element-reset:hover, .max-gain button:hover, .element-exclude-form button:hover, .host-list button:hover, .host-add button:hover {
-	color: var(--text);
-	border-color: var(--muted);
-}
-.element-reset:active, .max-gain button:active, .element-exclude-form button:active, .host-list button:active, .host-add button:active {
-	background: var(--line);
-}
-
-.checkboxes {
-	display: flex;
-	gap: 1rem;
-	padding-left: 3.1rem;
-}
-.checkboxes label {
-	display: flex;
-	gap: 0.3rem;
-}
-.checkboxes label input {
-	margin: 0;
-}
-.checkboxes label span {
-	color: inherit;
-}
-
-#settings {
-	flex: none;
-	border-bottom: 1px solid var(--line);
-}
-#settings summary {
-	padding: 0.5rem 0.75rem;
-	color: var(--muted);
-	cursor: pointer;
-}
-#settings summary:hover, #settings[open] summary {
-	color: var(--text);
-}
-#settings summary:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: -2px;
-}
-.max-gain {
-	display: flex;
-	align-items: center;
-	gap: 0.3rem;
-	padding: 0 0.75rem 0.4rem;
-}
-.max-gain span {
-	flex: 1;
-	color: var(--muted);
-}
-.max-gain button {
-	color: var(--muted);
-	font-variant-numeric: tabular-nums;
-}
-.max-gain button[aria-pressed=true] {
-	color: var(--accent);
-	border-color: var(--accent);
-}
-#max-gain {
-	width: 3.4rem;
-	text-align: right;
-	font-variant-numeric: tabular-nums;
-	appearance: textfield;
-}
-#settings label {
-	display: flex;
-	gap: 0.3rem;
-	padding: 0 0.75rem 0.6rem;
-}
-#settings label input {
-	margin: 0;
-}
-#settings label span {
-	color: inherit;
-}
-.pref-row {
-	display: flex;
-	align-items: center;
-	padding: 0 0.75rem 0.6rem;
-}
-.pref-row span {
-	flex: 1;
-	color: var(--muted);
-}
-#default-gain {
-	width: 3.4rem;
-	text-align: right;
-	font-variant-numeric: tabular-nums;
-	appearance: textfield;
-}
-.pref-heading {
-	margin: 0;
-	padding: 0.35rem 0.75rem 0.25rem;
-	color: var(--muted);
-	font-weight: 600;
-	font-size: 11.5px;
-}
-.host-list {
-	list-style-type: none;
-	margin: 0;
-	padding: 0 0.75rem;
-	max-height: 7.2rem;
-	overflow-y: auto;
-	scrollbar-width: thin;
-}
-.host-list li {
-	display: flex;
-	align-items: center;
-	gap: 0.4rem;
-	padding: 0.15rem 0;
-}
-.host-name {
-	flex: 0 1 auto;
-	min-width: 0;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	overflow: hidden;
-}
-.host-detail {
-	flex: 1;
-	min-width: 0;
-	color: var(--muted);
-	font-variant-numeric: tabular-nums;
-	white-space: nowrap;
-}
-.host-list input {
-	flex: 1;
-	min-width: 0;
-}
-.host-list button, .host-add button, .element-exclude-form button {
-	flex: none;
-	color: var(--muted);
+	gap: 6px;
+	padding: 4px 0 0 48px;
 }
 .element-exclude-form input {
 	flex: 1;
 	min-width: 0;
+	padding: 2px 6px;
 }
-.host-empty {
-	margin: 0;
-	padding: 0 0.75rem 0.3rem;
-	font-size: 11.5px;
-	color: var(--muted);
+.element-exclude-form button {
+	flex: none;
+	padding: 2px 8px;
 }
-.host-add {
-	display: flex;
-	gap: 0.3rem;
-	padding: 0.3rem 0.75rem 0.7rem;
-}
-.host-add input {
-	min-width: 0;
-	flex: 1;
-}
-#exclude-host {
-	flex: 1.2;
-}
-#shortcuts {
+
+#elements-list label {
 	display: grid;
-	grid-template-columns: 1fr auto;
-	gap: 0.2rem 0.5rem;
-	margin: 0;
-	padding: 0 0.75rem 0.3rem;
+	grid-template-columns: 40px 1fr 56px;
+	align-items: center;
+	gap: 8px;
+	padding: 1px 0;
 }
-#shortcuts dd {
-	margin: 0;
-	font-variant-numeric: tabular-nums;
+#elements-list label span {
+	color: var(--text-muted);
 }
-#shortcuts dd kbd {
-	font: inherit;
-	padding: 0 0.3rem;
-	border: 1px solid var(--line);
-	border-radius: 4px;
-	background: var(--field);
+#elements-list input[type=range] {
+	width: 100%;
 }
-.shortcuts-note {
-	margin: 0;
-	padding: 0 0.75rem 0.6rem;
-	font-size: 11.5px;
-	color: var(--muted);
+#elements-list input[type=number] {
+	padding: 1px 6px;
+}
+
+.checkboxes {
+	display: flex;
+	gap: 16px;
+	padding: 2px 0 0 48px;
+}
+#elements-list .checkboxes label {
+	display: flex;
+	gap: 6px;
+}
+#elements-list .checkboxes label span {
+	color: inherit;
 }
 
 .info {
 	margin: 0;
-	padding: 0.6rem 0.75rem 0.7rem;
-	font-size: 11.5px;
-	color: var(--muted);
+	padding: 10px 14px;
+	border-top: 1px solid var(--border);
+	font-size: 12px;
+}
+
+footer {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	justify-content: space-between;
+	padding: 10px 14px 12px;
+	border-top: 1px solid var(--border);
+}
+footer a {
+	font-size: 12px;
 }

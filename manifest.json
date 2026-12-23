@@ -62,5 +62,9 @@
     "default_popup": "popup.html",
     "default_title": "Tab Mixer",
     "default_icon": "icons/toolbar.svg"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": false
   }
 }

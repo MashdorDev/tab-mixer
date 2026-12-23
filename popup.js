@@ -350,25 +350,10 @@ function render () {
 	})
 }
 
-const maxGainNum = document.getElementById('max-gain')
-const maxGainPresets = document.querySelectorAll('.max-gain button')
-const limiterBox = document.getElementById('limiter')
-const defaultGainNum = document.getElementById('default-gain')
-const sitesList = document.getElementById('sites-list')
-const excludedList = document.getElementById('excluded-list')
-
 // The gain scale depends on the ceiling, so every slider moves too. The background clamps
 // the tabs above a lowered ceiling; the rows show the clamped gain straight away.
 function showPrefs (changes) {
 	Object.assign(prefs, changes)
-	maxGainNum.value = prefs.maxGain
-	for (const button of maxGainPresets)
-		button.setAttribute('aria-pressed', +button.dataset.max === prefs.maxGain)
-	limiterBox.checked = prefs.limiter
-	defaultGainNum.max = prefs.maxGain
-	defaultGainNum.value = Math.min(prefs.defaultGain, prefs.maxGain).toFixed(2)
-	if (changes.sites) showSites()
-	if (changes.excluded) showExcluded()
 	for (const [tid, node] of nodes) {
 		const num = node.querySelector('.element-gain-num')
 		const gain = Math.min(+num.value, prefs.maxGain)
@@ -380,99 +365,11 @@ function showPrefs (changes) {
 	}
 }
 
-function savePrefs (changes) {
-	showPrefs(changes)
-	browser.storage.local.set(changes).catch(err => {
-		console.error(err)
-		reporter.capture(err)
-	})
-}
-
-for (const button of maxGainPresets)
-	button.addEventListener('click', _ => savePrefs({ maxGain: +button.dataset.max }))
-// On change, not input: typing 20 would set a ceiling of 2 on the way and clamp tabs to it
-maxGainNum.addEventListener('change', function () {
-	if (this.value === '') return showPrefs({})
-	savePrefs({ maxGain: Math.min(Math.max(Math.round(+this.value * 100) / 100, 1), 50) })
-})
-limiterBox.addEventListener('change', _ => savePrefs({ limiter: limiterBox.checked }))
-defaultGainNum.addEventListener('change', function () {
-	if (this.value === '') return showPrefs({})
-	savePrefs({ defaultGain: Math.min(Math.max(Math.round(+this.value * 100) / 100, 0), prefs.maxGain) })
-})
-// A popup in another window may change them too, and the background writes the site lists
+// The options page changes them, and the background writes the site lists
 browser.storage.onChanged.addListener((changes, area) => {
 	if (area !== 'local') return
 	showPrefs(Object.fromEntries(Object.entries(changes).map(([key, change]) => [key, change.newValue])))
 	if (changes.sites || changes.excluded || changes.defaultGain) render()
-})
-
-function describe (values) {
-	const parts = [`${(+values.gain).toFixed(2)}x`]
-	if (values.pan != 0) parts.push(`pan ${(+values.pan).toFixed(2)}`)
-	if (values.mono) parts.push('mono')
-	if (values.flip) parts.push('flipped')
-	return parts.join(', ')
-}
-
-function hostItem (host, middle, removeLabel, msg) {
-	const item = document.createElement('li')
-	const name = document.createElement('span')
-	name.className = 'host-name'
-	name.textContent = name.title = host
-	const remove = document.createElement('button')
-	remove.textContent = removeLabel
-	remove.title = `${removeLabel} ${host}`
-	remove.addEventListener('click', _ => message(msg))
-	item.append(name, middle, remove)
-	return item
-}
-
-function showSites () {
-	const hosts = Object.keys(prefs.sites).sort()
-	sitesList.replaceChildren(...hosts.map(host => {
-		const detail = document.createElement('span')
-		detail.className = 'host-detail'
-		detail.textContent = describe(prefs.sites[host])
-		return hostItem(host, detail, 'Forget', { type: 'forget', host })
-	}))
-	document.getElementById('sites-empty').hidden = hosts.length > 0
-}
-
-function showExcluded () {
-	excludedList.replaceChildren(...Object.keys(prefs.excluded).sort().map(host => {
-		const note = document.createElement('input')
-		note.type = 'text'
-		note.maxLength = 80
-		note.placeholder = 'No note'
-		note.value = prefs.excluded[host]
-		note.setAttribute('aria-label', `Note for ${host}`)
-		note.addEventListener('change', _ => message({ type: 'exclude', host, note: note.value.trim() }))
-		return hostItem(host, note, 'Remove', { type: 'include', host })
-	}))
-}
-
-// Takes a bare host or a pasted address
-const addForm = document.getElementById('exclude-add')
-const addHost = document.getElementById('exclude-host')
-const addNote = document.getElementById('exclude-note')
-addHost.addEventListener('input', _ => addHost.setCustomValidity(''))
-addForm.addEventListener('submit', e => {
-	e.preventDefault()
-	const text = addHost.value.trim()
-	let host = ''
-	try {
-		host = new URL(text.includes('://') ? text : `https://${text}`).hostname
-	} catch (err) {
-		// Not an address; the field says so below
-	}
-	if (!host) {
-		addHost.setCustomValidity('Type a site, like netflix.com')
-		addHost.reportValidity()
-		return
-	}
-	message({ type: 'exclude', host, note: addNote.value.trim() })
-	addHost.value = addNote.value = ''
 })
 const prefsReady = browser.runtime.sendMessage({ type: 'prefs' }).then(showPrefs)
 
@@ -484,23 +381,32 @@ browser.runtime.onMessage.addListener(msg => {
 })
 render()
 
-// The bindings as they are now, after any change in about:addons
-browser.commands.getAll().then(commands => {
-	const list = document.getElementById('shortcuts')
-	for (const command of commands) {
-		const name = document.createElement('dt')
-		const keys = document.createElement('dd')
-		name.textContent = command.description
-		if (command.shortcut) {
-			// MacCtrl is the manifest's name for the Control key on macOS
-			keys.appendChild(document.createElement('kbd')).textContent = command.shortcut.replace('MacCtrl', 'Control')
-		} else {
-			keys.textContent = 'Not set'
+// Shown once: opening the popup is the acknowledgement, so the version is marked seen as it renders
+function showWhatsNew () {
+	const current = browser.runtime.getManifest().version
+	return browser.storage.local.get({ lastSeenVersion: null }).then(({ lastSeenVersion }) => {
+		if (!lastSeenVersion || lastSeenVersion === current) return
+		const entries = TABMX_WHATS_NEW.highlightsSince(lastSeenVersion, current)
+		document.getElementById('whats-new-title').textContent = entries.length ? `New in ${entries[0].version}` : `Updated to ${current}`
+		const list = document.getElementById('whats-new-list')
+		for (const entry of entries) {
+			for (const text of entry.highlights)
+				list.appendChild(document.createElement('li')).textContent = text
 		}
-		list.append(name, keys)
-	}
-}).catch(err => {
-	console.error(err)
-	reporter.capture(err)
+		document.getElementById('whats-new').hidden = false
+		return browser.storage.local.set({ lastSeenVersion: current })
+	}).catch(err => {
+		console.error(err)
+		reporter.capture(err)
+	})
+}
+
+document.getElementById('version').textContent = `v${browser.runtime.getManifest().version}`
+document.getElementById('whats-new-dismiss').addEventListener('click', _ => {
+	document.getElementById('whats-new').hidden = true
 })
-reporter.bindConsent(document.getElementById('send-reports'))
+document.getElementById('settings').addEventListener('click', _ => {
+	browser.runtime.openOptionsPage()
+	window.close()
+})
+showWhatsNew()

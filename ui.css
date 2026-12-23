@@ -1,0 +1,87 @@
+/* Shared by the popup and the options page. Firefox's own system font and
+   light/dark colours, so both read as part of the browser, with Tab Mixer's
+   one accent: the violet of the fader knobs on its icon. Teal is ReadFollow's. */
+:root {
+	color-scheme: light dark;
+	--bg: #ffffff;
+	--bg-raised: #f9f9fb;
+	--text: #15141a;
+	--text-muted: #5b5b66;
+	--border: #cfcfd8;
+	--accent: #7542e5;
+	--accent-text: #ffffff;
+	--warn: #a35a00;
+	--bad: #c50042;
+	--focus: #0061e0;
+	--radius: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #2b2a33;
+		--bg-raised: #23222b;
+		--text: #fbfbfe;
+		--text-muted: #bfbfc9;
+		--border: #52525e;
+		--accent: #ab71ff;
+		--accent-text: #15141a;
+		--warn: #e5a54b;
+		--bad: #ff848b;
+		--focus: #00ddff;
+	}
+}
+
+* { box-sizing: border-box; }
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font: message-box;
+	font-size: 13px;
+	line-height: 1.45;
+}
+
+h1, h2 { margin: 0; font-weight: 600; }
+
+a { color: var(--accent); }
+
+.muted { color: var(--text-muted); }
+
+button {
+	font: inherit;
+	padding: 5px 12px;
+	border-radius: var(--radius);
+	border: 1px solid var(--border);
+	background: var(--bg-raised);
+	color: var(--text);
+	cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--text-muted); }
+button.primary {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--accent-text);
+}
+button.danger { color: var(--bad); }
+
+input[type="text"], input[type="number"] {
+	font: inherit;
+	width: 100%;
+	padding: 5px 8px;
+	border-radius: var(--radius);
+	border: 1px solid var(--border);
+	background: var(--bg);
+	color: var(--text);
+}
+input[type="number"] {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	appearance: textfield;
+}
+
+input[type="checkbox"], input[type="range"] { accent-color: var(--accent); margin: 0; }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+kbd { font: inherit; padding: 0 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-raised); }
