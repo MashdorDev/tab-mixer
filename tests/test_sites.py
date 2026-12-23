@@ -1,4 +1,6 @@
 """Per-site memory, the default gain, excluded sites and protected (DRM) media."""
+import time
+
 from pytest import approx
 
 from helpers import ROW, poll
@@ -115,3 +117,42 @@ def test_clear_key_protected_media_plays_with_volume_only(b):
     row = b.popup().row('Protected tone', lambda r: r and r['status'].startswith('Protected'))
     assert row['status'] == 'Protected video, can only go down' and row['warn'], row
     assert row['statusTitle'] == 'Protected video', row
+
+
+def switch_to_protected(b, tid, title):
+    """Moves protected-late.html's element from the clear tone to Clear Key media; the title says how it went."""
+    # A reload keeps the hash, so each switch gets a new one
+    url = b.tab(tid)['url'].split('#')[0]
+    b.call('await browser.tabs.update(args[0], { url: args[1] })', tid, f'{url}#encrypt-{time.monotonic()}')
+    return poll(lambda: b.tab(tid)['title'], lambda t: t != title, 15)
+
+
+def test_media_on_a_page_with_media_keys_stays_off_web_audio(b):
+    # Players set up for DRM make their MediaKeys before anything plays, and may attach them to any media later
+    tid = b.open_tab('protected-late.html?keys=early&title=Keys+early')
+    b.set(tid, gain=0.5)
+    p = poll(lambda: b.probe(tid), lambda p: p['volumes'] == [0.5])
+    assert p['volumes'] == [0.5] and p['routed'] == 0 and p['reported'] == ['protected'], p
+    assert switch_to_protected(b, tid, 'Keys early') == 'Encrypted Keys early'
+    assert poll(lambda: b.tab(tid)['audible']), 'protected media went silent'
+    assert b.probe(tid)['volumes'] == [0.5]
+
+
+def test_keys_after_routing_are_held_back_after_a_reload(b):
+    tid = b.open_tab('protected-late.html?title=Keys+late')
+    b.set(tid, gain=2)
+    b.wait_gain(tid, 2)
+    # Firefox refuses keys to media that ever went through Web Audio, and nothing takes it back out
+    assert switch_to_protected(b, tid, 'Keys late') == 'Failed Keys late: NotSupportedError'
+    p = poll(lambda: b.probe(tid), lambda p: 'keys-late' in p['reported'])
+    assert 'keys-late' in p['reported'], p
+    popup = b.popup()
+    row = popup.row('Failed Keys late: NotSupportedError', lambda r: r and r['status'].startswith('Reload'))
+    assert row['status'] == 'Reload the tab to play its protected video' and row['warn'], row
+    popup.close()
+    # The tab remembers its page uses DRM: after a reload nothing goes through Web Audio, and the switch works
+    b.reload(tid)
+    p = poll(lambda: b.probe(tid), lambda p: p['reported'] == ['protected'])
+    assert p['routed'] == 0 and p['reported'] == ['protected'] and p['settings']['gain'] == 2, p
+    assert switch_to_protected(b, tid, 'Keys late') == 'Encrypted Keys late'
+    assert poll(lambda: b.tab(tid)['audible']), 'protected media went silent'

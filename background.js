@@ -18,6 +18,9 @@ const limits = new Map()
 // The frames of a tab that have had media, and whether some of each one's goes through Web Audio:
 // tab id to a map of frame id to routed. Same lifetime as limits.
 const media = new Map()
+// Tabs whose page gave media keys after it went through Web Audio, which Firefox refuses: tab id to the host.
+// The tab's next pages on that host keep all media off Web Audio. Kept across loads, unlike limits.
+const lateKeys = new Map()
 // Global preferences from the popup's settings section. sites maps a host to its remembered
 // gain, pan, mono and flip; excluded maps a host to the user's note on why Tab Mixer leaves it alone.
 const prefDefaults = { maxGain: 5, limiter: true, defaultGain: 1, sites: {}, excluded: {} }
@@ -89,16 +92,16 @@ function resolve (tid, url) {
 
 // What the tab's pages get. The limiter preference rides along; content.js treats a missing one as on.
 // On an excluded host every control is neutral, so pages are left alone.
-function settingsOf (state) {
+function settingsOf (tid, state) {
 	if (exclusionOf(state.host ?? ''))
 		return Object.assign({}, defaults, { seq: state.seq, excluded: true })
-	return Object.assign({ limiter: prefs.limiter, excluded: false }, state)
+	return Object.assign({ limiter: prefs.limiter, excluded: false, drm: lateKeys.get(tid) === state.host }, state)
 }
 
 // Pages that never ran a content script, like about:addons, can't take the message
 function resend () {
 	for (const [tid, state] of states) {
-		state.then(state => browser.tabs.sendMessage(tid, { type: 'apply', settings: settingsOf(state) }))
+		state.then(state => browser.tabs.sendMessage(tid, { type: 'apply', settings: settingsOf(tid, state) }))
 			.catch(err => console.debug(`tab ${tid}`, err))
 	}
 }
@@ -185,7 +188,7 @@ function update (tid, state) {
 	browser.sessions.setTabValue(tid, 'settings', state)
 		.catch(err => console.debug(`tab ${tid}`, err))
 	// No frameId: every frame of the tab gets it
-	browser.tabs.sendMessage(tid, { type: 'apply', settings: settingsOf(state) })
+	browser.tabs.sendMessage(tid, { type: 'apply', settings: settingsOf(tid, state) })
 		.catch(err => {
 			console.debug(`tab ${tid}`, err)
 			reporter.capture(err, { level: 'warning' })
@@ -197,7 +200,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 		// Without a tab id it's a content script asking for its own tab; an extension page has none
 		if (msg.tabId === undefined && !sender.tab) return
 		const tab = msg.tabId === undefined ? Promise.resolve(sender.tab) : browser.tabs.get(msg.tabId)
-		return tab.then(tab => resolve(tab.id, tab.url)).then(settingsOf)
+		return tab.then(tab => resolve(tab.id, tab.url).then(state => settingsOf(tab.id, state)))
 	}
 	if (msg.type === 'prefs')
 		return prefsLoaded.then(_ => prefs)
@@ -227,6 +230,7 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 	if (msg.type === 'limited' && sender.tab) {
 		if (!limits.has(sender.tab.id)) limits.set(sender.tab.id, new Set())
 		limits.get(sender.tab.id).add(msg.reason)
+		if (msg.reason === 'keys-late') lateKeys.set(sender.tab.id, hostOf(sender.tab.url))
 	}
 	if (msg.type === 'media' && sender.tab) {
 		if (!media.has(sender.tab.id)) media.set(sender.tab.id, new Map())
@@ -331,6 +335,7 @@ browser.tabs.onRemoved.addListener(tid => {
 	states.delete(tid)
 	limits.delete(tid)
 	media.delete(tid)
+	lateKeys.delete(tid)
 	unmuteGains.delete(tid)
 })
 

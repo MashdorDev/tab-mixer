@@ -217,6 +217,8 @@ const statuses = [
 	{ text: 'Can\'t control this page', warn: true, when: s => s.unavailable },
 	// excluded is the site's note, '' when it has none
 	{ text: s => `Excluded: ${s.excluded || 'Tab Mixer leaves this site alone'}`, when: s => s.excluded !== undefined },
+	// Its keys came after the media went through Web Audio; the tab keeps it out after a reload
+	{ text: 'Reload the tab to play its protected video', warn: true, when: s => s.limited.includes('keys-late') },
 	// Nothing on the page can make protected video controllable, so it says so rather than the generic line
 	{ text: 'Protected video, can only go down', warn: true, when: s => s.limited.includes('protected') && !s.routed,
 		title: s => s.limited.map(reason => limitNotes[reason] ?? reason).join('\n') },

@@ -11,6 +11,8 @@ const pageOwned = new WeakSet()
 const reported = new Set()
 // Media the page put under EME (DRM)
 const encrypted = new WeakSet()
+// The page made MediaKeys, which it can give any of its media at any time
+let keysMade = false
 let ctx = null
 let collected = false
 let gainNode, limiter, clipIn, clipper, panNode, splitNode, leftNode, rightNode, mergeNode, originalChannels
@@ -98,6 +100,8 @@ function onVolumeChange () {
 
 // Encrypted media comes out of a MediaElementAudioSourceNode as silence, so it only ever gets element.volume.
 // Whether media is encrypted shows once it has data to play, which can be after play(): nothing is routed before.
+// Firefox also refuses keys to media that ever went through Web Audio, so once the page has MediaKeys, or its tab
+// saw that happen (settings.drm), clear media stays out too: an ad can turn into the protected video it comes before.
 // canplay rather than loadeddata, which doesn't fire again when a seek drops the element back to metadata only.
 function held (el) {
 	if (sources.has(el)) return false
@@ -116,7 +120,7 @@ function held (el) {
 		el.addEventListener('canplay', onCanPlay)
 		return true
 	}
-	if (el.mediaKeys || encrypted.has(el)) {
+	if (el.mediaKeys || encrypted.has(el) || keysMade || settings.drm) {
 		report('protected')
 		setVolume(el)
 		return true
@@ -279,10 +283,13 @@ function apply (newSettings) {
 // Media events don't bubble but do pass the window in the capture phase.
 // Nothing here runs on DOM changes, so pages without media pay for a few idle listeners.
 window.addEventListener('play', onPlay, true)
-window.addEventListener('encrypted', e => {
-	encrypted.add(e.target)
-	if (!excluded) report('protected')
-}, true)
+window.addEventListener('encrypted', e => onEncrypted(e.target), true)
+
+// Media already routed can't play its keys: the background then keeps the tab's next pages off Web Audio
+function onEncrypted (el) {
+	encrypted.add(el)
+	if (!excluded) report(sources.has(el) ? 'keys-late' : 'protected')
+}
 
 // Media outside the document (new Audio(), shadow roots) never reaches the window listener,
 // so the page's own play() points us at it
@@ -301,15 +308,22 @@ exportFunction(function () {
 const pageSetMediaKeys = pageMedia.setMediaKeys
 exportFunction(function (keys) {
 	try {
-		if (keys) {
-			encrypted.add(this)
-			if (!excluded) report('protected')
-		}
+		if (keys) onEncrypted(this)
 	} catch (err) {
 		reporter.capture(err, { level: 'warning' })
 	}
 	return pageSetMediaKeys.call(this, keys)
 }, pageMedia, { defineAs: 'setMediaKeys' })
+
+// EME only exists in secure contexts
+const pageAccess = window.wrappedJSObject.MediaKeySystemAccess?.prototype
+const pageCreateKeys = pageAccess?.createMediaKeys
+if (pageAccess) {
+	exportFunction(function () {
+		keysMade = true
+		return pageCreateKeys.call(this)
+	}, pageAccess, { defineAs: 'createMediaKeys' })
+}
 
 const pageAudio = window.wrappedJSObject.AudioContext.prototype
 const pageCapture = pageAudio.createMediaElementSource
@@ -332,6 +346,7 @@ function untouched () {
 	excluded = unwrapped = true
 	pageMedia.play = pagePlay
 	pageMedia.setMediaKeys = pageSetMediaKeys
+	if (pageAccess) pageAccess.createMediaKeys = pageCreateKeys
 	pageAudio.createMediaElementSource = pageCapture
 }
 
