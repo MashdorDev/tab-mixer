@@ -1,33 +1,45 @@
 'use strict'
 
 const defaults = { gain: 1, pan: 0, mono: false, flip: false, seq: 0 }
-// Tab ids stay the same across reloads, so the settings survive them.
-// storage.session keeps them across background restarts but not browser restarts.
-const loaded = browser.storage.session.get('tabs').then(r => r.tabs || {})
+// Settings live in the tab's session data, which Firefox keeps across reloads, discards and moves
+// between windows, and carries over to the new tab id after undo close tab or a browser restart.
+// Private tabs' session data is dropped with the private session.
+// One promise per tab: every change mutates the same object synchronously, so concurrent sets
+// for different controls can't lose each other's fields
+const states = new Map()
 
-function stateOf (tabs, tid) {
-	return Object.assign({}, defaults, tabs[tid])
+function stateOf (tid) {
+	if (!states.has(tid)) {
+		states.set(tid, browser.sessions.getTabValue(tid, 'settings')
+			.catch(err => {
+				// Closed before the lookup ran
+				states.delete(tid)
+				console.debug(`tab ${tid}`, err)
+			})
+			.then(saved => Object.assign({}, defaults, saved)))
+	}
+	return states.get(tid)
 }
 
-browser.runtime.onMessage.addListener((msg, sender) => loaded.then(tabs => {
+browser.runtime.onMessage.addListener((msg, sender) => {
 	if (msg.type === 'get')
-		return stateOf(tabs, msg.tabId ?? sender.tab.id)
-	if (msg.type === 'list')
-		return tabs
-	if (msg.type === 'set') {
-		// Mutated synchronously so concurrent sets for different controls can't lose each other's fields
-		const state = Object.assign(stateOf(tabs, msg.tabId), msg.settings)
-		state.seq += 1
-		tabs[msg.tabId] = state
-		browser.storage.session.set({ tabs })
-		// No frameId: every frame of the tab gets it
-		browser.tabs.sendMessage(msg.tabId, { type: 'apply', settings: state })
-			.catch(err => console.debug(`tab ${msg.tabId}`, err))
-		return state
+		return stateOf(msg.tabId ?? sender.tab.id)
+	if (msg.type === 'list') {
+		return browser.tabs.query({}).then(tabs => Promise.all(tabs.map(tab => stateOf(tab.id)))
+			.then(list => Object.fromEntries(tabs.map((tab, i) => [tab.id, list[i]]))))
 	}
-}))
+	if (msg.type === 'set') {
+		return stateOf(msg.tabId).then(state => {
+			Object.assign(state, msg.settings)
+			state.seq += 1
+			browser.sessions.setTabValue(msg.tabId, 'settings', state)
+				.catch(err => console.debug(`tab ${msg.tabId}`, err))
+			// No frameId: every frame of the tab gets it
+			browser.tabs.sendMessage(msg.tabId, { type: 'apply', settings: state })
+				.catch(err => console.debug(`tab ${msg.tabId}`, err))
+			return state
+		})
+	}
+})
 
-browser.tabs.onRemoved.addListener(tid => loaded.then(tabs => {
-	delete tabs[tid]
-	browser.storage.session.set({ tabs })
-}))
+browser.tabs.onRemoved.addListener(tid => states.delete(tid))
