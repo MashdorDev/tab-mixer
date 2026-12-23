@@ -59,7 +59,6 @@
         "light": "icon-inv.svg",
         "size": 16
       }
-    ],
-    "browser_style": true
+    ]
   }
 }

@@ -1,138 +1,206 @@
-body, html {
-	background: rgb(235, 235, 235);
-	color: rgb(60, 60, 60);
-	margin: 0 auto;
+:root {
+	--bg: #efefef;
+	--row: #fafafa;
+	--text: #2e2e2e;
+	--muted: #6a6a6a;
+	--line: #dedede;
+	--field: #ffffff;
+	--accent: #0d7a68;
+	accent-color: var(--accent);
 }
-* {
-	font-family: system-ui;
-	user-select: none;
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #232323;
+		--row: #2e2e2e;
+		--text: #ececec;
+		--muted: #a3a3a3;
+		--line: #3d3d3d;
+		--field: #232323;
+		--accent: #3fbfa6;
+	}
+	header .info-opener img {
+		filter: invert(0.95);
+	}
 }
 
-#elements-pane {
-	max-width: 360px;
+body, html {
+	background: var(--bg);
+	color: var(--text);
+	margin: 0;
 }
+* {
+	font: 13px/1.3 system-ui, sans-serif;
+	user-select: none;
+	box-sizing: border-box;
+}
+
+/* Firefox caps popups at 600px; past that only the tab list scrolls */
+#elements-pane {
+	width: 360px;
+	max-height: 580px;
+	display: flex;
+	flex-direction: column;
+}
+header, .info {
+	flex: none;
+}
+
 header {
 	display: flex;
 	align-items: center;
-	padding: 0.1rem 1rem;
+	gap: 0.5rem;
+	padding: 0.55rem 0.75rem;
 }
-header :first-child {
-	flex: 1;
+header .logo {
+	display: block;
+	width: 20px;
+	height: 20px;
 }
 header h1 {
-	font-size: 1.3rem;
+	flex: 1;
+	margin: 0;
+	font-size: 15px;
+	font-weight: 600;
 }
-header img {
-	width: 1.8rem;
-	height: 1.8rem;
-	margin-left: 0.8em;
-	vertical-align: middle;
+header .info-opener {
+	display: block;
+	opacity: 0.7;
 }
-#elements-list, #all-elements, #individual-elements, .info {
-	background: rgb(250, 250, 250);
+header .info-opener:hover, header .info-opener:focus-visible {
+	opacity: 1;
+}
+header .info-opener img {
+	display: block;
+	width: 18px;
+	height: 18px;
+}
+
+#elements-list {
 	list-style-type: none;
 	margin: 0;
 	padding: 0;
+	background: var(--row);
+	border-top: 1px solid var(--line);
+	border-bottom: 1px solid var(--line);
+	min-height: 0;
+	overflow-y: auto;
+	scrollbar-width: thin;
 }
-#individual-elements summary {
-	margin-bottom: 0.6rem;
-}
-#elements-list li, #all-elements, #individual-elements {
-	margin: 0;
-	padding: 1rem 1rem 0.6rem;
-	border-bottom: 1px solid rgb(235, 235, 235);
-}
-#individual-elements li {
-	padding-left: 0;
-	padding-right: 0;
+#elements-list li {
+	padding: 0.6rem 0.75rem 0.5rem;
+	border-bottom: 1px solid var(--line);
 }
 #elements-list li:last-child {
 	border-bottom-width: 0;
 }
+
+.header-row {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin-bottom: 0.35rem;
+}
+.element-icon {
+	flex: none;
+	display: block;
+	width: 16px;
+	height: 16px;
+}
+.element-icon:not([src]) {
+	visibility: hidden;
+}
 .element-label {
+	flex: 1;
+	min-width: 0;
+	font-weight: 600;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	overflow: hidden;
-	max-width: 280px;
 }
 .element-not-playing {
-	opacity: 0.5;
+	opacity: 0.55;
 }
-.checkboxes {
-	display: flex;
-	align-items: center;
+.element-unavailable, .element-unavailable * {
+	cursor: default;
 }
-.checkboxes label {
-	margin-right: 0.8rem;
+.element-unavailable > label, .element-unavailable .checkboxes, .element-unavailable .element-reset {
+	opacity: 0.4;
 }
+.element-unavailable .element-reset:hover {
+	color: var(--muted);
+	border-color: var(--line);
+}
+.element-this-tab {
+	flex: none;
+	font-size: 11px;
+	color: var(--accent);
+}
+.element-this-tab[hidden] {
+	display: none;
+}
+
 label {
-	display: flex;
-	padding: 0.2rem 0;
-}
-li > label:first-of-type {
-	margin-top: 0.2rem;
+	display: grid;
+	grid-template-columns: 2.6rem 1fr 3.4rem;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.1rem 0;
 }
 label span {
-	min-width: 10%;
-	padding: 0 0.3rem 0.1rem;
-	line-height: 2rem;
+	color: var(--muted);
 }
-label span:first-child {
-	min-width: 3.6rem;
-	text-align: right;
-}
-label input:not([type=checkbox]) {
-	flex: 1;
+label input[type=range] {
+	width: 100%;
+	margin: 0;
 }
 label input[type=number], .element-reset {
-	background: transparent;
+	background: var(--field);
 	color: inherit;
-	border-radius: 5px;
-	border: 1px solid #aaa;
-	padding: .2em .5em;
+	border-radius: 4px;
+	border: 1px solid var(--line);
+	padding: 0.15rem 0.35rem;
 }
 label input[type=number] {
-	flex-grow: 0;
-	width: 7em;
-	margin-left: .5em;
+	width: 100%;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	appearance: textfield;
 }
-.element-reset:focus {
-	outline: 1px solid;
+label input[type=number]:focus, .element-reset:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -1px;
+}
+.element-reset {
+	flex: none;
+	color: var(--muted);
+}
+.element-reset:hover {
+	color: var(--text);
+	border-color: var(--muted);
 }
 .element-reset:active {
-	background: rgba(69, 69, 69, .3);
+	background: var(--line);
 }
-.header-row {
+
+.checkboxes {
 	display: flex;
-	align-content: space-between;
-	align-items: baseline;
-	margin-bottom: .2em;
+	gap: 1rem;
+	padding-left: 3.1rem;
 }
-.header-row > :first-child {
-	flex: 1;
+.checkboxes label {
+	display: flex;
+	gap: 0.3rem;
+}
+.checkboxes label input {
+	margin: 0;
+}
+.checkboxes label span {
+	color: inherit;
 }
 
 .info {
-	font-size: 0.8em;
-	color: #666;
-	padding: 1rem;
-}
-
-@media screen and (prefers-color-scheme: dark) {
-	body, html {
-		background: rgb(60, 60, 60);
-		color: rgb(240, 240, 240);
-	}
-	header img {
-		filter: invert();
-	}
-	#elements-list, #all-elements, #individual-elements, .info {
-		background: rgb(40, 40, 40);
-	}
-	#elements-list li, #all-elements, #individual-elements {
-		border-color: rgb(70, 70, 70);
-	}
-	.info {
-		color: #aaa;
-	}
+	margin: 0;
+	padding: 0.6rem 0.75rem 0.7rem;
+	font-size: 11.5px;
+	color: var(--muted);
 }

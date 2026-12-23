@@ -1,15 +1,22 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="popup.css">
 
 <div id="elements-pane">
 	<header>
+		<picture>
+			<source srcset="icon-inv.svg" media="(prefers-color-scheme: dark)">
+			<img class="logo" src="icon.svg" alt="">
+		</picture>
 		<h1>Tab Mixer</h1>
-		<a href="https://github.com/MashdorDev/tab-mixer" class="info-opener" target="_blank"><img src="github.svg" alt="" title="View on GitHub"></a>
+		<a href="https://github.com/MashdorDev/tab-mixer" class="info-opener" target="_blank"><img src="github.svg" alt="GitHub" title="Tab Mixer on GitHub"></a>
 	</header>
 	<template id="elements-tpl">
 			<div class="header-row">
+				<img class="element-icon" alt="">
 				<div class="element-label"></div>
+				<span class="element-this-tab" hidden>This tab</span>
 				<button class="element-reset">Reset</button>
 			</div>
 			<label>
@@ -24,20 +31,20 @@
 			</label>
 			<div class="checkboxes">
 				<label>
-					<span>Mono</span>
 					<input type="checkbox" class="element-mono" />
+					<span>Mono</span>
 				</label>
 				<label>
-					<span>Flip L/R</span>
 					<input type="checkbox" class="element-flip" />
+					<span>Flip L/R</span>
 				</label>
 			</div>
 	</template>
 	<ul id="elements-list">
 	</ul>
 	<p class="info">
-		Note: if you get silence after touching a control, that means this extension can't do anything on this site
-		because the site uses cross-domain media. Because Security™ :(
+		A tab that goes silent after you change a control plays media from another domain, which Tab Mixer can't
+		adjust. Press Reset and reload the tab to get the sound back.
 	</p>
 </div>
 

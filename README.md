@@ -4,7 +4,7 @@ A Firefox extension that sets the volume, pan, mono and left/right flip of each 
 
 Gain goes from 0 to 5x. Pages are only routed through Web Audio once a setting differs from the default.
 
-Cross-origin `<audio>` and `<video>` (media served from another domain without CORS) goes silent when routed through Web Audio, so it can't be adjusted. YouTube works.
+Cross-origin `<audio>` and `<video>` (media served from another domain without CORS) goes silent when routed through Web Audio, so it can't be adjusted. Press Reset and reload the tab to get the sound back. YouTube works.
 
 ## Run it
 

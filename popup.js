@@ -90,9 +90,11 @@ function render () {
 				nodes.set(tab.id, createNode(tab))
 			const node = nodes.get(tab.id)
 			const label = node.querySelector('.element-label')
-			label.textContent = `${tab.title}${tab.id === activeTab.id ? ' (this tab)' : ''}`
+			label.textContent = tab.title
 			label.title = tab.title
 			label.classList.toggle('element-not-playing', !tab.audible)
+			node.querySelector('.element-this-tab').hidden = tab.id !== activeTab.id
+			if (tab.favIconUrl) node.querySelector('.element-icon').src = tab.favIconUrl
 			// Moving a node under the cursor would cancel a slider drag, so only move it when out of place
 			if (elementsList.children[i] !== node)
 				elementsList.insertBefore(node, elementsList.children[i] || null)
