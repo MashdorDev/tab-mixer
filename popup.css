@@ -41,9 +41,13 @@ section {
 	background: none;
 	color: var(--text-muted);
 }
+/* Several releases' worth scrolls on its own, next to the tab list */
 #whats-new ul {
+	max-height: 5lh;
 	margin: 4px 0 6px;
 	padding-left: 18px;
+	overflow-y: auto;
+	scrollbar-width: thin;
 }
 #whats-new li + li {
 	margin-top: 3px;
@@ -239,6 +243,10 @@ section {
 	padding: 10px 14px;
 	border-top: 1px solid var(--border);
 	font-size: 12px;
+}
+/* The one-time note takes its place, so a popup with both still fits two tab rows */
+#whats-new:not([hidden]) ~ .info {
+	display: none;
 }
 
 footer {
