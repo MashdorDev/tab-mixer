@@ -72,6 +72,21 @@ function createNode (tab, settings) {
 	return node
 }
 
+function showUnavailable (node, unavailable) {
+	node.classList.toggle('element-unavailable', unavailable)
+	node.title = unavailable ? 'Firefox doesn\'t let add-ons change the sound of this page' : ''
+	for (const el of node.querySelectorAll('input, button')) el.disabled = unavailable
+}
+
+// Content scripts can't run on Firefox's own pages, addons.mozilla.org, reader view or the PDF viewer.
+// The ping goes unanswered but resolves wherever content.js listens; a discarded tab gets it on reload.
+function checkAvailable (tab, node) {
+	if (tab.discarded) return showUnavailable(node, false)
+	browser.tabs.sendMessage(tab.id, { type: 'ping' }, { frameId: 0 })
+		.then(_ => false, _ => true)
+		.then(unavailable => showUnavailable(node, unavailable))
+}
+
 function changed (s) {
 	return s.gain != 1 || s.pan != 0 || s.mono || s.flip
 }
@@ -121,6 +136,7 @@ function render () {
 				if (iconUrl) icon.src = iconUrl
 				else icon.removeAttribute('src')
 			}
+			checkAvailable(tab, node)
 			// Moving a node under the cursor would cancel a slider drag, so only move it when out of place
 			if (elementsList.children[i] !== node)
 				elementsList.insertBefore(node, elementsList.children[i] || null)
@@ -134,6 +150,6 @@ function render () {
 	})
 }
 
-browser.tabs.onUpdated.addListener(render, { properties: ['audible', 'title', 'favIconUrl', 'mutedInfo'] })
+browser.tabs.onUpdated.addListener(render, { properties: ['audible', 'title', 'favIconUrl', 'mutedInfo', 'status', 'discarded'] })
 browser.tabs.onRemoved.addListener(render)
 render()
