@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Tab Mixer",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Set the volume, pan, mono and left/right flip of each tab, from any tab. Settings stay with the tab across reloads.",
   "author": "Dor Zairi (based on SoundFixer by Val Packett)",
   "homepage_url": "https://github.com/MashdorDev/tab-mixer",

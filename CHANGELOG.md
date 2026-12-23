@@ -12,6 +12,8 @@ Entries from 1.4.1 to 1.8.0 were written afterwards from the git history.
 
 ## [Unreleased]
 
+## [1.9.1] - Unreleased
+
 ### Fixed
 
 - An excluded site's row in the popup shows 1x, which is what its pages play at, instead of the tab's saved settings.

@@ -8,6 +8,13 @@
 
 const WHATS_NEW_ENTRIES = [
 	{
+		version: '1.9.1',
+		highlights: [
+			'Video that gets DRM keys after it starts, like an ad before a protected film, no longer fails to play.',
+			'An excluded site\'s row shows 1x, which is what its pages play at.',
+		],
+	},
+	{
 		version: '1.9.0',
 		highlights: [
 			'Settings moved to their own page: the Settings button at the bottom of this popup opens it.',
