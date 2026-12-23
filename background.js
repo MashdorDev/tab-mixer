@@ -254,11 +254,13 @@ function showBadge (tid, text) {
 }
 
 // The tab is the active one of the focused window, fullscreen included. Pages without the content
-// script, like about:addons, keep their settings; the popup says it can't control them.
+// script, like about:addons, keep their settings; the popup says it can't control them. Excluded sites
+// are left alone too, rather than store a gain the page never gets.
 browser.commands.onCommand.addListener((command, tab) => {
 	browser.tabs.sendMessage(tab.id, { type: 'status' }, { frameId: 0 })
-		.then(_ => set(tab.id, state => nextSettings(command, tab.id, state.gain))
-			.then(({ gain }) => showBadge(tab.id, gain === 0 ? 'Mute' : `${gain >= 10 ? Math.round(gain) : +gain.toFixed(1)}x`)),
+		.then(_ => resolve(tab.id, tab.url).then(state => exclusionOf(state.host) ? showBadge(tab.id, 'Off')
+			: set(tab.id, state => nextSettings(command, tab.id, state.gain))
+				.then(({ gain }) => showBadge(tab.id, gain === 0 ? 'Mute' : `${gain >= 10 ? Math.round(gain) : +gain.toFixed(1)}x`))),
 		_ => showBadge(tab.id, 'n/a'))
 		.catch(err => reporter.capture(err))
 })
