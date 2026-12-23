@@ -16,16 +16,24 @@ function send (tid, key, value) {
 		return
 	}
 	inFlight.set(k, null)
-	browser.runtime.sendMessage({ type: 'set', tabId: tid, settings: { [key]: value } })
-		.catch(err => {
-			console.error(`tab ${tid}`, err)
-			reporter.capture(err)
-		})
+	const node = nodes.get(tid)
+	node.own = true
+	node.pending++
+	showSite(node)
+	message({ type: 'set', tabId: tid, settings: { [key]: value } })
 		.then(_ => {
+			node.pending--
 			const pending = inFlight.get(k)
 			inFlight.delete(k)
 			if (pending) send(tid, key, pending.value)
 		})
+}
+
+function message (msg) {
+	return browser.runtime.sendMessage(msg).catch(err => {
+		console.error(msg.type, err)
+		reporter.capture(err)
+	})
 }
 
 // Global preferences, from the background so the defaults live in one place
@@ -108,15 +116,78 @@ function createNode (tab, settings) {
 	}
 	const icon = node.querySelector('.element-icon')
 	icon.addEventListener('error', _ => icon.removeAttribute('src'))
+	bindSite(node, tid)
 	show(node, settings)
 	return node
+}
+
+// Remembering a site sets the tab to follow it, so the button reads "Remembered" until the next change.
+// Set messages still on their way are newer than any list, so own and the sliders wait for them.
+function bindSite (node, tid) {
+	node.pending = 0
+	const form = node.querySelector('.element-exclude-form')
+	const note = node.querySelector('.element-exclude-note')
+	const site = node.querySelector('.element-site')
+	node.querySelector('.element-remember').onclick = function () {
+		const following = this.getAttribute('aria-pressed') === 'true'
+		node.own = following
+		node.pending++
+		showSite(node)
+		message(following ? { type: 'forget', host: node.host } : { type: 'remember', tabId: tid })
+			.then(_ => node.pending--)
+	}
+	node.querySelector('.element-exclude').onclick = function () {
+		if (node.exclusion) return message({ type: 'include', host: node.exclusion })
+		site.hidden = true
+		form.hidden = false
+		note.focus()
+	}
+	const close = () => {
+		form.hidden = true
+		site.hidden = false
+		note.value = ''
+	}
+	form.addEventListener('submit', e => {
+		e.preventDefault()
+		message({ type: 'exclude', tabId: tid, note: note.value.trim() })
+		close()
+	})
+	node.querySelector('.element-exclude-cancel').onclick = close
+}
+
+// Site memory and exclusion go by the host the background resolved for the tab.
+// Private tabs' hosts never reach storage, so they get neither button, only a way out of an exclusion.
+function showSite (node) {
+	const { host, exclusion, incognito } = node
+	const line = node.querySelector('.element-excluded')
+	line.hidden = !exclusion
+	line.textContent = exclusion ? `Excluded: ${prefs.excluded[exclusion] || 'Tab Mixer leaves this site alone'}` : ''
+	const remember = node.querySelector('.element-remember')
+	const following = !node.own && Object.hasOwn(prefs.sites, host)
+	remember.hidden = !host || incognito || Boolean(exclusion)
+	remember.textContent = `${following ? 'Remembered' : 'Remember'} for ${host}`
+	remember.setAttribute('aria-pressed', following)
+	remember.title = following ? `New tabs on ${host} start like this one. Click to forget ${host}` : `Start new tabs on ${host} with these settings`
+	const exclude = node.querySelector('.element-exclude')
+	exclude.hidden = !host || (incognito && !exclusion)
+	exclude.textContent = exclusion ? 'Use Tab Mixer here' : 'Don\'t touch this site'
+	exclude.title = exclusion ? `Stop leaving ${exclusion} alone` : `Tab Mixer stops changing ${host}. A tab already changed goes fully back after a reload`
+	lock(node)
+}
+
+// Switching to the tab still works, and so does undoing an exclusion
+function lock (node) {
+	const off = node.unavailable || Boolean(node.exclusion)
+	node.classList.toggle('element-off', off)
+	for (const el of node.querySelectorAll('label input, .element-reset')) el.disabled = off
+	for (const el of node.querySelectorAll('.element-site button')) el.disabled = node.unavailable
 }
 
 function showUnavailable (node, unavailable) {
 	node.classList.toggle('element-unavailable', unavailable)
 	node.title = unavailable ? 'Firefox doesn\'t let add-ons change the sound of this page' : ''
-	// Switching to the tab still works
-	for (const el of node.querySelectorAll('input, button:not(.element-go)')) el.disabled = unavailable
+	node.unavailable = unavailable
+	lock(node)
 }
 
 // Content scripts can't run on Firefox's own pages, addons.mozilla.org, reader view or the PDF viewer.
@@ -129,6 +200,7 @@ function checkAvailable (tab, node) {
 }
 
 const limitNotes = {
+	'protected': 'Protected video: volume can only go down',
 	'cross-origin': 'Media from another site: volume can only go down',
 	'page-audio': 'This page mixes its own audio: volume can only go down',
 }
@@ -162,12 +234,13 @@ function render () {
 		browser.runtime.sendMessage({ type: 'list' }),
 		// Rows are placed on the gain scale, which needs the ceiling
 		prefsReady,
-	]).then(([tabs, [activeTab], { settings: stored, limited }]) => {
+	]).then(([tabs, [activeTab], { settings: stored, limited, excluded }]) => {
 		// Private tabs are only listed in a private window's popup, so their titles stay out of normal windows.
 		// A shown tab stays until it closes, so a pause can't pull its row from under the cursor;
-		// tabs with changed settings are listed too, since gain 0 makes a tab inaudible.
-		const shown = tabs.filter(tab => tab.incognito === activeTab.incognito &&
-			(tab.audible || tab.id === activeTab.id || nodes.has(tab.id) || changed(stored[tab.id])))
+		// tabs the user changed are listed too, and any at gain 0, which makes a tab inaudible. Other tabs on their
+		// site's settings or the default gain aren't, or a default other than 1x would list every tab.
+		const shown = tabs.filter(tab => tab.incognito === activeTab.incognito && (tab.audible || tab.id === activeTab.id ||
+			nodes.has(tab.id) || (stored[tab.id].own && changed(stored[tab.id])) || stored[tab.id].gain == 0))
 		// The current tab first, the rest in tab strip order
 		shown.sort((a, b) => (b.id === activeTab.id) - (a.id === activeTab.id))
 		for (const [tid, node] of nodes) {
@@ -180,6 +253,17 @@ function render () {
 			if (!nodes.has(tab.id))
 				nodes.set(tab.id, createNode(tab, stored[tab.id]))
 			const node = nodes.get(tab.id)
+			const state = stored[tab.id]
+			// A tab that moved to another host, or follows its site or the default, shows its new settings
+			if (!node.pending) {
+				if (state.host !== node.host || (!state.own && !node.own))
+					show(node, state)
+				node.own = state.own
+			}
+			node.host = state.host
+			node.incognito = tab.incognito
+			node.exclusion = excluded[tab.id] || null
+			showSite(node)
 			const label = node.querySelector('.element-label')
 			const current = tab.id === activeTab.id
 			label.textContent = tab.title
@@ -197,7 +281,8 @@ function render () {
 				if (iconUrl) icon.src = iconUrl
 				else icon.removeAttribute('src')
 			}
-			showLimited(node, limited[tab.id] || [])
+			// An excluded page may report a limit before it hears it is excluded
+			showLimited(node, node.exclusion ? [] : limited[tab.id] || [])
 			checkAvailable(tab, node)
 			// Moving a node under the cursor would cancel a slider drag, so only move it when out of place
 			if (elementsList.children[i] !== node)
@@ -218,6 +303,9 @@ function render () {
 const maxGainNum = document.getElementById('max-gain')
 const maxGainPresets = document.querySelectorAll('.max-gain button')
 const limiterBox = document.getElementById('limiter')
+const defaultGainNum = document.getElementById('default-gain')
+const sitesList = document.getElementById('sites-list')
+const excludedList = document.getElementById('excluded-list')
 
 // The gain scale depends on the ceiling, so every slider moves too. The background clamps
 // the tabs above a lowered ceiling; the rows show the clamped gain straight away.
@@ -227,6 +315,10 @@ function showPrefs (changes) {
 	for (const button of maxGainPresets)
 		button.setAttribute('aria-pressed', +button.dataset.max === prefs.maxGain)
 	limiterBox.checked = prefs.limiter
+	defaultGainNum.max = prefs.maxGain
+	defaultGainNum.value = Math.min(prefs.defaultGain, prefs.maxGain).toFixed(2)
+	if (changes.sites) showSites()
+	if (changes.excluded) showExcluded()
 	for (const node of nodes.values()) {
 		const num = node.querySelector('.element-gain-num')
 		const gain = Math.min(+num.value, prefs.maxGain)
@@ -252,10 +344,83 @@ maxGainNum.addEventListener('change', function () {
 	savePrefs({ maxGain: Math.min(Math.max(Math.round(+this.value * 100) / 100, 1), 50) })
 })
 limiterBox.addEventListener('change', _ => savePrefs({ limiter: limiterBox.checked }))
-// A popup in another window may change them too
+defaultGainNum.addEventListener('change', function () {
+	if (this.value === '') return showPrefs({})
+	savePrefs({ defaultGain: Math.min(Math.max(Math.round(+this.value * 100) / 100, 0), prefs.maxGain) })
+})
+// A popup in another window may change them too, and the background writes the site lists
 browser.storage.onChanged.addListener((changes, area) => {
 	if (area !== 'local') return
 	showPrefs(Object.fromEntries(Object.entries(changes).map(([key, change]) => [key, change.newValue])))
+	if (changes.sites || changes.excluded || changes.defaultGain) render()
+})
+
+function describe (values) {
+	const parts = [`${(+values.gain).toFixed(2)}x`]
+	if (values.pan != 0) parts.push(`pan ${(+values.pan).toFixed(2)}`)
+	if (values.mono) parts.push('mono')
+	if (values.flip) parts.push('flipped')
+	return parts.join(', ')
+}
+
+function hostItem (host, middle, removeLabel, msg) {
+	const item = document.createElement('li')
+	const name = document.createElement('span')
+	name.className = 'host-name'
+	name.textContent = name.title = host
+	const remove = document.createElement('button')
+	remove.textContent = removeLabel
+	remove.title = `${removeLabel} ${host}`
+	remove.addEventListener('click', _ => message(msg))
+	item.append(name, middle, remove)
+	return item
+}
+
+function showSites () {
+	const hosts = Object.keys(prefs.sites).sort()
+	sitesList.replaceChildren(...hosts.map(host => {
+		const detail = document.createElement('span')
+		detail.className = 'host-detail'
+		detail.textContent = describe(prefs.sites[host])
+		return hostItem(host, detail, 'Forget', { type: 'forget', host })
+	}))
+	document.getElementById('sites-empty').hidden = hosts.length > 0
+}
+
+function showExcluded () {
+	excludedList.replaceChildren(...Object.keys(prefs.excluded).sort().map(host => {
+		const note = document.createElement('input')
+		note.type = 'text'
+		note.maxLength = 80
+		note.placeholder = 'No note'
+		note.value = prefs.excluded[host]
+		note.setAttribute('aria-label', `Note for ${host}`)
+		note.addEventListener('change', _ => message({ type: 'exclude', host, note: note.value.trim() }))
+		return hostItem(host, note, 'Remove', { type: 'include', host })
+	}))
+}
+
+// Takes a bare host or a pasted address
+const addForm = document.getElementById('exclude-add')
+const addHost = document.getElementById('exclude-host')
+const addNote = document.getElementById('exclude-note')
+addHost.addEventListener('input', _ => addHost.setCustomValidity(''))
+addForm.addEventListener('submit', e => {
+	e.preventDefault()
+	const text = addHost.value.trim()
+	let host = ''
+	try {
+		host = new URL(text.includes('://') ? text : `https://${text}`).hostname
+	} catch (err) {
+		// Not an address; the field says so below
+	}
+	if (!host) {
+		addHost.setCustomValidity('Type a site, like netflix.com')
+		addHost.reportValidity()
+		return
+	}
+	message({ type: 'exclude', host, note: addNote.value.trim() })
+	addHost.value = addNote.value = ''
 })
 const prefsReady = browser.runtime.sendMessage({ type: 'prefs' }).then(showPrefs)
 
