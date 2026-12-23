@@ -43,6 +43,8 @@ A release PR does four things:
 
 `node tools/release-notes.mjs <version>` prints the version's notes for the GitHub release;
 `--amo` prints them as AMO metadata. Signing and uploading are done by hand, see README.md.
+Once AMO has approved the version, `tools/release.sh <version>` downloads the signed XPI and
+creates the GitHub release; its header says what it needs and checks.
 
 The icons are drawn in `docs/images/icon.svg` and rendered to `icons/icon-<size>.png` with
 `rsvg-convert -w <size> -h <size>` at 32, 48, 64, 96 and 128.
