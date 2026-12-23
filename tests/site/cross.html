@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Cross-origin tone</title>
+<audio autoplay loop></audio>
+<script>
+	const title = new URLSearchParams(location.search).get('title')
+	if (title) document.title = title
+	// Same server under the other loopback name, so a different origin with no CORS headers
+	const other = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost'
+	document.querySelector('audio').src = `${location.protocol}//${other}:${location.port}/tone.wav`
+</script>

@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>No media</title>
+<p>Text only.</p>
+<script>
+	const title = new URLSearchParams(location.search).get('title')
+	if (title) document.title = title
+</script>

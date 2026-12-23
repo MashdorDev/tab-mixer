@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Tone</title>
+<audio src="tone.wav" autoplay loop></audio>
+<script>
+	const title = new URLSearchParams(location.search).get('title')
+	if (title) document.title = title
+</script>
