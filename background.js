@@ -149,7 +149,9 @@ function forget (host) {
 // frames of an excluded tab, keep content.js's wrappers, which only call through while the site is excluded.
 let untouched = Promise.resolve(null)
 function registerUntouched () {
-	const hosts = Object.keys(prefs.excluded)
+	// A * in one host, which the options page used to save as typed, would fail every pattern in the call.
+	// Such an entry never matched a page anyway.
+	const hosts = Object.keys(prefs.excluded).filter(host => !host.includes('*'))
 	untouched = untouched.then(old => {
 		old?.unregister()
 		if (!hosts.length) return null

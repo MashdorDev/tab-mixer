@@ -41,6 +41,15 @@ def test_excluding_a_typed_address(b):
     assert poll(lambda: b.send({'type': 'prefs'})['excluded'], lambda e: e == {}) == {}
 
 
+def test_a_typed_wildcard_saves_the_domain(b):
+    options = b.options()
+    options.js("""
+        document.getElementById('exclude-host').value = '*.netflix.com'
+        document.getElementById('exclude-add').requestSubmit()""")
+    excluded = poll(lambda: b.send({'type': 'prefs'})['excluded'], lambda e: e)
+    assert excluded == {'netflix.com': ''}, excluded
+
+
 def test_default_gain_stays_under_the_ceiling(b):
     options = b.options()
     options.set_number('default-gain', 9)

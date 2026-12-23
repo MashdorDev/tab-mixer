@@ -81,6 +81,14 @@ def test_only_excluded_sites_get_their_own_media_functions_back(b):
     assert poll(lambda: b.probe(excluded))['untouched'] is False
 
 
+def test_a_wildcard_entry_leaves_the_other_excluded_sites_their_media_functions(b):
+    # Saved as typed by 1.9.0's options page; a * fails every match pattern registered with it
+    b.send({'type': 'exclude', 'host': '*.example.com', 'note': ''})
+    b.send({'type': 'exclude', 'host': 'localhost', 'note': ''})
+    tid = b.open_tab(b.url('tone.html', 'Excluded next to a wildcard', host='localhost'))
+    assert poll(lambda: b.probe(tid))['untouched'] is True
+
+
 def test_excluding_a_changed_tab_turns_its_settings_neutral(b):
     tid = b.open_tab(b.url('tone.html', 'Changed then excluded', host='localhost'))
     b.set(tid, gain=2, pan=0.5)

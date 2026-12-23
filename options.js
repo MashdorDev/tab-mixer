@@ -114,7 +114,8 @@ addForm.addEventListener('submit', e => {
 	const text = addHost.value.trim()
 	let host = ''
 	try {
-		host = new URL(text.includes('://') ? text : `https://${text}`).hostname
+		// An entry already covers its subdomains, so *.netflix.com means netflix.com
+		host = new URL(text.includes('://') ? text : `https://${text}`).hostname.replace(/^\*\./, '')
 	} catch (err) {
 		// Not an address; the field says so below
 	}
