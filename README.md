@@ -4,7 +4,7 @@ A Firefox extension that sets the volume, pan, mono and left/right flip of each 
 
 Gain goes from 0 to 5x by default; Settings in the popup raises the ceiling up to 50x. Above 1x a limiter followed by a soft clipper keeps peaks under full scale unless "Prevent clipping" is off. Pan works as a balance: it turns the far channel down and never makes the tab louder. Pages are only routed through Web Audio once a setting differs from the default.
 
-"Remember for <site>" on a row makes new tabs on that site start with the row's settings, and Settings has a default gain for sites with nothing remembered. A change made in a tab, from the popup or a shortcut, stays with that tab. "Don't touch this site" excludes a site (and its subdomains) with an optional note: Tab Mixer leaves its pages alone until it is removed from the list in Settings. Private tabs are never remembered.
+"Remember for <site>" on a row makes new tabs on that site start with the row's settings, and Settings has a default gain for sites with nothing remembered. A change made in a tab, from the popup or a shortcut, stays with that tab while it stays on the site. "Don't touch this site" excludes a site (and its subdomains) with an optional note: Tab Mixer leaves its pages alone until it is removed from the list in Settings. Private tabs are never remembered.
 
 Cross-origin `<audio>` and `<video>` (media served from another domain without CORS) would go silent in Web Audio, media the page already plays through its own Web Audio graph can't be taken over, and DRM-protected video plays silent through Web Audio. Tab Mixer sets the element's own volume for those instead, so their volume can only go down: no boost, pan, mono or flip. YouTube gets every control.
 
