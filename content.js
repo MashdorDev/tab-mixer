@@ -30,11 +30,12 @@ function report (reason) {
 	browser.runtime.sendMessage({ type: 'limited', reason }).catch(_ => {})
 }
 
-// Tells the background once this frame has media, and again once some of it goes through Web Audio.
-// The popup's status reads it for every frame; it only asks the top one.
+// Tells the background once this frame has media, and whenever some of it starts or stops going
+// through Web Audio. The popup's status reads it for every frame; it only asks the top one.
 let shared = null
-function shareMedia (routed) {
-	if (shared === routed || shared === true) return
+function shareMedia () {
+	const routed = [...known].some(el => sources.has(el))
+	if (shared === routed) return
 	shared = routed
 	browser.runtime.sendMessage({ type: 'media', routed }).catch(_ => {})
 }
@@ -84,7 +85,7 @@ function route (el) {
 		const source = ctx.createMediaElementSource(el)
 		sources.set(el, source)
 		source.connect(gainNode)
-		shareMedia(true)
+		shareMedia()
 		const v = volumes.get(el)
 		if (v) {
 			volumes.delete(el)
@@ -105,6 +106,7 @@ function onPageCapture (el) {
 	if (source) {
 		source.disconnect()
 		sources.delete(el)
+		shareMedia()
 	}
 	if (ctx) route(el)
 }
@@ -115,7 +117,7 @@ function track (el) {
 	for (const old of known)
 		if (!old.isConnected && old.paused) known.delete(old)
 	known.add(el)
-	shareMedia(false)
+	shareMedia()
 }
 
 // querySelectorAll doesn't look inside shadow roots

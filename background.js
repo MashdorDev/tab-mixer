@@ -12,8 +12,8 @@ const states = new Map()
 // Why some media in a tab only gets volume down: 'cross-origin' or 'page-audio', per tab id.
 // Only true for the page that reported it, so it stays out of the session data.
 const limits = new Map()
-// Whether any frame of a tab has had media, and whether any of it goes through Web Audio:
-// tab id to true once routed, false while only seen. Same lifetime as limits.
+// The frames of a tab that have had media, and whether some of each one's goes through Web Audio:
+// tab id to a map of frame id to routed. Same lifetime as limits.
 const media = new Map()
 // Global preferences from the popup's settings section
 const prefDefaults = { maxGain: 5, limiter: true }
@@ -62,22 +62,27 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 			.then(list => ({
 				settings: Object.fromEntries(tabs.map((tab, i) => [tab.id, list[i]])),
 				limited: Object.fromEntries([...limits].map(([tid, reasons]) => [tid, [...reasons]])),
-				media: Object.fromEntries(media),
+				// Tab id to whether any of its frames is routed
+				media: Object.fromEntries([...media].map(([tid, frames]) => [tid, [...frames.values()].some(Boolean)])),
 			})))
 	}
 	if (msg.type === 'limited' && sender.tab) {
 		if (!limits.has(sender.tab.id)) limits.set(sender.tab.id, new Set())
 		limits.get(sender.tab.id).add(msg.reason)
 	}
-	if (msg.type === 'media' && sender.tab)
-		media.set(sender.tab.id, media.get(sender.tab.id) || msg.routed)
+	if (msg.type === 'media' && sender.tab) {
+		if (!media.has(sender.tab.id)) media.set(sender.tab.id, new Map())
+		media.get(sender.tab.id).set(sender.frameId, msg.routed)
+	}
 	if (msg.type === 'set')
-		return set(msg.tabId, msg.settings)
+		return set(msg.tabId, _ => msg.settings)
 })
 
-function set (tid, settings) {
+// change gets the state and returns the settings to change, in the same tick as they're applied,
+// so a shortcut held down steps from the gain the previous press set
+function set (tid, change) {
 	return Promise.all([stateOf(tid), prefsLoaded]).then(([state]) => {
-		Object.assign(state, settings)
+		Object.assign(state, change(state))
 		state.gain = Math.min(Math.max(state.gain, 0), prefs.maxGain)
 		update(tid, state)
 		return state
@@ -92,21 +97,21 @@ const badgeTimers = new Map()
 
 function nextSettings (command, tid, gain) {
 	if (command === 'reset') return { gain: 1, pan: 0, mono: false, flip: false }
-	if (command === 'mute' && gain > 0) {
-		unmuteGains.set(tid, gain)
-		return { gain: 0 }
-	}
 	// No power of 1.25 is 0, so volume up from 0 unmutes too
 	if (gain === 0)
 		return { gain: command === 'volume-down' ? 0 : unmuteGains.get(tid) ?? 1 }
 	const n = Math.log(gain) / Math.log(step)
-	// The margin keeps a gain already on a stop from counting as between two
+	// Down past 1.25^-12 (0.07x) mutes rather than creep toward 0 forever.
+	// The margins keep a gain already on a stop from counting as between two.
+	if (command === 'mute' || (command === 'volume-down' && n < -12 + 1e-9)) {
+		unmuteGains.set(tid, gain)
+		return { gain: 0 }
+	}
 	return { gain: step ** (command === 'volume-up' ? Math.floor(n + 1e-9) + 1 : Math.ceil(n - 1e-9) - 1) }
 }
 
 // "2.4x" on the toolbar icon for a moment, since the popup is closed while a shortcut is used
-function showBadge (tid, gain) {
-	const text = gain === 0 ? 'Mute' : `${gain >= 10 ? Math.round(gain) : +gain.toFixed(1)}x`
+function showBadge (tid, text) {
 	clearTimeout(badgeTimers.get(tid))
 	browser.browserAction.setBadgeText({ text, tabId: tid })
 		.catch(err => console.debug(`tab ${tid}`, err))
@@ -117,11 +122,13 @@ function showBadge (tid, gain) {
 	}, 2000))
 }
 
-// The tab is the active one of the focused window, fullscreen included
+// The tab is the active one of the focused window, fullscreen included. Pages without the content
+// script, like about:addons, keep their settings; the popup says it can't control them.
 browser.commands.onCommand.addListener((command, tab) => {
-	Promise.all([stateOf(tab.id), prefsLoaded])
-		.then(([state]) => set(tab.id, nextSettings(command, tab.id, state.gain)))
-		.then(state => showBadge(tab.id, state.gain))
+	browser.tabs.sendMessage(tab.id, { type: 'status' }, { frameId: 0 })
+		.then(_ => set(tab.id, state => nextSettings(command, tab.id, state.gain))
+			.then(({ gain }) => showBadge(tab.id, gain === 0 ? 'Mute' : `${gain >= 10 ? Math.round(gain) : +gain.toFixed(1)}x`)),
+		_ => showBadge(tab.id, 'n/a'))
 		.catch(err => reporter.capture(err))
 })
 
