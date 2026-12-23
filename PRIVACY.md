@@ -25,7 +25,7 @@ A report contains:
 - your Firefox version and operating system name (for example "win" or "mac");
 - a random event id and the time.
 
-A report does not contain the address or title of any tab, anything about what you play, your settings, the sites you remembered or excluded, your notes, or any identifier for you or your Firefox profile. Reports are sent without the add-on's per-install address (the request's origin is `null`), and the GlitchTip project discards your IP address on arrival.
+A report does not contain the address or title of any tab, anything about what you play, your settings, the sites you remembered or excluded, your notes, or any identifier for you or your Firefox profile. Reports are sent without the add-on's per-install address (the request's origin is `null`), without cookies or other credentials and without a referrer, and the GlitchTip project discards your IP address on arrival.
 
 Each different error is sent once, and at most 5 per browser session. Reports are only used to find and fix bugs, and are deleted on the server's retention schedule (GlitchTip's default is 90 days).
 

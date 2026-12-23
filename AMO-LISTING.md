@@ -50,7 +50,7 @@ Tab Mixer changes a tab's sound without you opening the popup on that tab: from 
 
 **Privacy**
 
-Your settings and the sites you remember or exclude stay in your browser. There are no analytics, no tracking and no ads. The one exception is error reports, which are off until you tick "Send error reports" and Firefox asks you to allow technical and interaction data. A report holds the error message and where in Tab Mixer's own code it happened, never a page address, a tab title or anything you play. Full policy: [privacy policy](PRIVACY_POLICY_URL).
+Your settings and the sites you remember or exclude stay in your browser. There are no analytics, no tracking and no ads. The one exception is error reports, which are off until you tick "Send error reports" and Firefox asks you to allow technical and interaction data. A report holds the error message and where in Tab Mixer's own code it happened, with any lines from web pages' code left out, and never a page address, a tab title or anything you play. At most 5 reports go out per browser session, without cookies or a referrer; the server discards your IP address and deletes reports on GlitchTip's default 90-day schedule. Full policy: [privacy policy](PRIVACY_POLICY_URL).
 
 **Source code and bug reports**
 
@@ -110,20 +110,14 @@ HOW TO TEST (about 3 minutes)
 
 web-ext lint (web-ext 8, on 1.9.0): 0 errors, 0 notices, 0 warnings. Older linters warned KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION (data_collection_permissions needs Firefox for Android 142). The add-on is submitted for desktop Firefox only: it relies on the sessions and commands APIs, which Firefox for Android doesn't have.
 
-The repository also has a headless Firefox test suite (tests/, Python and Selenium); it is excluded from the package.
+The repository also has a headless Firefox test suite (tests/, Python and Selenium) and the store images and promo video with the scripts that make them (store/, tools/); none of it is in the package.
 ```
 
 ## Screenshots
 
-Not taken yet: 1.9.0 changes the popup's look and moves Settings to an options page, so they wait for 1.9.0. Take 3 to 5 PNGs at 1280x800, the real toolbar popup over a browser window with real-looking tabs (the suite's `Popup` helper in `tests/helpers.py` opens it headless):
+Taken from 1.9.0 in [TABMX-21](https://plane.dorzairi.com/hameshek/browse/TABMX-21/): `store/screenshot-1-popup.png` to `store/screenshot-5-limits.png`, 1280x800, upload them in that order. `store/README.md` says what each shows and how `tools/capture.py` makes them from the real extension. AMO listings have no place for a video, so `store/promo-video.mp4` is in the README.
 
-1. The popup with four tabs: a YouTube video at 2.5x "Boosting", a Twitch stream panned left "Adjusted", a news site "Volume only, can only go down", and a tab "Default". Light theme. Caption: "Every tab playing sound in one list, each with its own gain, pan, mono and flip".
-2. The Settings page with three remembered sites and two excluded sites, one with a note. Light. Caption: "Remembered sites start new tabs with their settings; excluded sites are left alone".
-3. A row at 30x with the ceiling at 50x, the toolbar badge showing the gain. Light. Caption: "Raise the ceiling up to 50x; a limiter keeps loud parts from clipping".
-4. The same list as shot 1 in dark theme. Caption: "Follows Firefox's light or dark theme".
-5. Optional: a row reading "Protected video, can only go down" next to an "Excluded: plays its own volume" row. Caption: "Each row says what Tab Mixer can do on that page".
-
-Save them under /Users/dorzair/Command Deck/Tasks/task_8/amo-listing/.
+The summary, categories, license and these notes are also in `amo-metadata.json` for `web-ext sign --amo-metadata`; `node tools/release-notes.mjs 1.9.0 --amo amo-metadata.json` adds the release notes.
 
 ## Blocking checklist
 
@@ -137,5 +131,5 @@ Save them under /Users/dorzair/Command Deck/Tasks/task_8/amo-listing/.
 8. **Retention unknown.** The GlitchTip API doesn't expose event retention; the instance (6.2.6) default is 90 days via GLITCHTIP_MAX_EVENT_LIFE_DAYS. Recommendation: check that variable on the GlitchTip host and change the policy's "90 days" line if it differs.
 9. **Name collision.** Slug `tab-mixer` belongs to another add-on. Recommendation: slug `tab-mixer-volume`, name unchanged.
 10. **License.** Pick "Custom license" and paste UNLICENSE, as SoundFixer does.
-11. **Screenshots** after 1.9.0, see above.
+11. **Screenshots** done, see above.
 
