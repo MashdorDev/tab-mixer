@@ -199,6 +199,15 @@ exportFunction(function (el) {
 	return node
 }, pageAudio, { defineAs: 'createMediaElementSource' })
 
+// Settings sent while the page sat in the back-forward cache never reached it,
+// and the background forgot its limits when the tab navigated away
+window.addEventListener('pageshow', e => {
+	if (!e.persisted) return
+	browser.runtime.sendMessage({ type: 'get' }).then(apply)
+	for (const reason of reported)
+		browser.runtime.sendMessage({ type: 'limited', reason }).catch(_ => {})
+})
+
 browser.runtime.onMessage.addListener(msg => {
 	if (msg.type === 'apply') apply(msg.settings)
 })
