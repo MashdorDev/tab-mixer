@@ -3,6 +3,10 @@
 // Media that played in this frame, plus what was in the DOM when the settings first changed
 const known = new Set()
 const sources = new WeakMap()
+// Media that can't go through Web Audio gets element.volume instead, on top of the page's own volume
+const volumes = new WeakMap()
+const pageOwned = new WeakSet()
+const reported = new Set()
 let ctx = null
 let collected = false
 let gainNode, panNode, splitNode, mergeNode, originalChannels
@@ -17,16 +21,80 @@ function resume () {
 		ctx.resume().catch(_ => {})
 }
 
+// Tells the background that some media in the tab only gets volume up to 1, no pan, mono or flip
+function report (reason) {
+	if (reported.has(reason)) return
+	reported.add(reason)
+	browser.runtime.sendMessage({ type: 'limited', reason }).catch(_ => {})
+}
+
+// createMediaElementSource outputs silence for cross-origin media loaded without CORS.
+// null while the element has no source yet.
+function isCrossOrigin (el) {
+	if (el.srcObject || el.crossOrigin !== null) return false
+	const url = el.currentSrc || el.src
+	if (!url) return null
+	if (url.startsWith('data:')) return false
+	return new URL(url).origin !== window.origin
+}
+
+function canRun () {
+	return ctx.state === 'running' || navigator.getAutoplayPolicy(ctx) === 'allowed'
+}
+
+function setVolume (el) {
+	let v = volumes.get(el)
+	if (!v) {
+		if (settings.gain >= 1) return
+		v = { base: el.volume }
+		volumes.set(el, v)
+		el.addEventListener('volumechange', onVolumeChange)
+	}
+	v.ours = v.base * Math.min(settings.gain, 1)
+	el.volume = v.ours
+}
+
+function onVolumeChange () {
+	const v = volumes.get(this)
+	// The page changed its own volume: keep the gain on top of it
+	if (v && this.volume !== v.ours) {
+		v.base = this.volume
+		setVolume(this)
+	}
+}
+
 function route (el) {
-	if (sources.has(el)) return
-	try {
+	const crossOrigin = isCrossOrigin(el)
+	if (crossOrigin) report('cross-origin')
+	// Once captured an element can't be released, so one that later switches to a cross-origin src stays silent
+	if (sources.has(el) || crossOrigin === null) return
+	// A suspended context would silence the element until the next user gesture
+	if (!crossOrigin && !pageOwned.has(el) && canRun()) {
 		const source = ctx.createMediaElementSource(el)
 		sources.set(el, source)
 		source.connect(gainNode)
-	} catch (err) {
-		// Already captured by the page's own AudioContext
-		console.debug('Tab Mixer', err)
+		const v = volumes.get(el)
+		if (v) {
+			volumes.delete(el)
+			el.removeEventListener('volumechange', onVolumeChange)
+			el.volume = v.base
+		}
+		return
 	}
+	setVolume(el)
+}
+
+// Firefox lets a second context capture an element without throwing, so the page's own graph would keep
+// playing it at full volume next to ours. element.volume does reach the page's graph.
+function onPageCapture (el) {
+	pageOwned.add(el)
+	report('page-audio')
+	const source = sources.get(el)
+	if (source) {
+		source.disconnect()
+		sources.delete(el)
+	}
+	if (ctx) route(el)
 }
 
 function track (el) {
@@ -54,6 +122,8 @@ function onPlay (e) {
 		route(e.target)
 	} else if (!isDefault(settings)) {
 		apply(settings)
+	} else if (isCrossOrigin(e.target)) {
+		report('cross-origin')
 	}
 }
 
@@ -68,6 +138,9 @@ function setupContext () {
 	mergeNode.connect(ctx.destination)
 	gainNode.connect(panNode)
 	originalChannels = ctx.destination.channelCount
+	ctx.addEventListener('statechange', _ => {
+		if (ctx.state === 'running') for (const el of known) route(el)
+	})
 	// Autoplay policy keeps a context created outside a user gesture suspended
 	for (const type of ['pointerdown', 'keydown'])
 		window.addEventListener(type, resume, true)
@@ -112,6 +185,19 @@ exportFunction(function () {
 	}
 	return pagePlay.call(this)
 }, pageMedia, { defineAs: 'play' })
+
+const pageAudio = window.wrappedJSObject.AudioContext.prototype
+const pageCapture = pageAudio.createMediaElementSource
+exportFunction(function (el) {
+	const node = pageCapture.call(this, el)
+	try {
+		track(el)
+		onPageCapture(el)
+	} catch (err) {
+		console.debug('Tab Mixer', err)
+	}
+	return node
+}, pageAudio, { defineAs: 'createMediaElementSource' })
 
 browser.runtime.onMessage.addListener(msg => {
 	if (msg.type === 'apply') apply(msg.settings)
