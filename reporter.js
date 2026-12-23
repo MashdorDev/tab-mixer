@@ -7,7 +7,8 @@ const reporter = (() => {
 	const dsn = new URL('https://67fb55bbb2544d658806ca56c104d33b@glitchtip.dorzairi.com/16')
 	const endpoint = `https://${dsn.host}/api${dsn.pathname}/envelope/?sentry_key=${dsn.username}&sentry_version=7`
 	const consent = { data_collection: ['technicalAndInteraction'] }
-	const maxEvents = 20
+	// A loop can throw the same error thousands of times, and a broken page dozens of different ones
+	const maxEvents = 5
 	const base = browser.runtime.getURL('')
 	const seen = new Set()
 	let context = null
@@ -23,20 +24,20 @@ const reporter = (() => {
 		return text.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s'"()<>]*/gi, scrubUrl)
 	}
 
-	// Firefox frames look like `name@url:line:col`, newest first; Sentry wants oldest first
+	// Firefox frames look like `name@url:line:col`, newest first; Sentry wants oldest first.
+	// A page's frames are dropped rather than anonymised: its script address says what was playing.
 	function parseFrames (stack) {
 		const frames = []
 		for (const line of stack.split('\n')) {
 			const m = /^(.*?)@(.*):(\d+):(\d+)$/.exec(line)
-			if (!m) continue
-			const ours = m[2].startsWith(base)
+			if (!m || !m[2].startsWith(base)) continue
 			frames.unshift({
-				function: ours && m[1] ? m[1] : '?',
+				function: m[1] || '?',
 				filename: scrubUrl(m[2]),
 				lineno: +m[3],
 				colno: +m[4],
 				// guard() is on every content-script stack, and never the cause
-				in_app: ours && !m[2].startsWith(base + 'reporter.js'),
+				in_app: !m[2].startsWith(base + 'reporter.js'),
 			})
 		}
 		return frames
@@ -99,9 +100,15 @@ const reporter = (() => {
 		browser.permissions.contains(consent).then(granted => {
 			if (!granted) return
 			return Promise.all([environment, browser.runtime.getBrowserInfo(), browser.runtime.getPlatformInfo()])
+				// A CORS request would carry Origin: moz-extension://<uuid>, and that id is random per
+				// install, so it would identify the device. no-cors with these headers sends Origin: null.
+				// The response can't be read, and isn't needed.
 				.then(([env, browserInfo, platform]) => fetch(endpoint, {
 					method: 'POST',
-					headers: { 'Content-Type': 'application/x-sentry-envelope' },
+					mode: 'no-cors',
+					referrerPolicy: 'no-referrer',
+					credentials: 'omit',
+					headers: { 'Content-Type': 'text/plain' },
 					body: envelope(report, env, browserInfo, platform),
 				}))
 		}).catch(err => console.debug('Tab Mixer reporter', err))
