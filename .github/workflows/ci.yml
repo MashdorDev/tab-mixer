@@ -60,6 +60,14 @@ jobs:
           tar -xf "$RUNNER_TEMP/firefox.tar.xz" -C "$RUNNER_TEMP"
           echo "FIREFOX=$RUNNER_TEMP/firefox/firefox" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/firefox/firefox" --version
+      # The runner has no sound card. Without an output device Firefox never marks a tab
+      # audible and the Web Audio graph reads silence, so every media test times out.
+      - name: Start a PulseAudio null sink
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci
+          pactl set-default-sink ci
       - name: Run the suite
         run: tests/run.sh
 
