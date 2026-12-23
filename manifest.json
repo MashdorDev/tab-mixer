@@ -1,9 +1,10 @@
 {
   "manifest_version": 2,
   "name": "Tab Mixer",
-  "author": "Dor Zairi",
   "version": "1.8.0",
   "description": "Set the volume, pan, mono and left/right flip of each tab, from any tab. Settings stay with the tab across reloads.",
+  "author": "Dor Zairi (based on SoundFixer by Val Packett)",
+  "homepage_url": "https://github.com/MashdorDev/tab-mixer",
   "browser_specific_settings": {
     "gecko": {
       "id": "soundfixer@dorzairi.com",
@@ -15,8 +16,11 @@
     }
   },
   "icons": {
-    "96": "icon.svg",
-    "48": "icon.svg"
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "64": "icons/icon-64.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
   },
   "permissions": [
     "tabs",
@@ -55,30 +59,8 @@
     }
   },
   "browser_action": {
-    "default_icon": "icon.svg",
-    "default_title": "Tab Mixer",
     "default_popup": "popup.html",
-    "theme_icons": [
-      {
-        "dark": "icon.svg",
-        "light": "icon-inv.svg",
-        "size": 64
-      },
-      {
-        "dark": "icon.svg",
-        "light": "icon-inv.svg",
-        "size": 48
-      },
-      {
-        "dark": "icon.svg",
-        "light": "icon-inv.svg",
-        "size": 32
-      },
-      {
-        "dark": "icon.svg",
-        "light": "icon-inv.svg",
-        "size": 16
-      }
-    ]
+    "default_title": "Tab Mixer",
+    "default_icon": "icons/toolbar.svg"
   }
 }
