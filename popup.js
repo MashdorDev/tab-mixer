@@ -92,6 +92,30 @@ function checkAvailable (tab, node) {
 		.then(unavailable => showUnavailable(node, unavailable))
 }
 
+const limitNotes = {
+	'cross-origin': 'Media from another site: volume can only go down',
+	'page-audio': 'This page mixes its own audio: volume can only go down',
+}
+
+// Gain above 1 doesn't reach that media, so the row tops out at 1. The stored gain stays,
+// since other media in the tab may still get it.
+function showLimited (node, reasons, gain) {
+	const max = reasons.length ? '1' : '5'
+	const range = node.querySelector('.element-gain')
+	const num = node.querySelector('.element-gain-num')
+	if (range.getAttribute('max') !== max) {
+		range.setAttribute('max', max)
+		num.setAttribute('max', max)
+		range.value = gain
+		num.value = Math.min(gain, max).toFixed(2)
+	}
+	// One line is enough: both reasons mean the same for the controls
+	const reason = Object.keys(limitNotes).find(r => reasons.includes(r))
+	const note = node.querySelector('.element-limited')
+	note.textContent = reason ? limitNotes[reason] : ''
+	note.hidden = !reason
+}
+
 function changed (s) {
 	return s.gain != 1 || s.pan != 0 || s.mono || s.flip
 }
@@ -110,7 +134,7 @@ function render () {
 		browser.tabs.query({}),
 		browser.tabs.query({ currentWindow: true, active: true }),
 		browser.runtime.sendMessage({ type: 'list' }),
-	]).then(([tabs, [activeTab], stored]) => {
+	]).then(([tabs, [activeTab], { settings: stored, limited }]) => {
 		// Private tabs are only listed in a private window's popup, so their titles stay out of normal windows.
 		// A shown tab stays until it closes, so a pause can't pull its row from under the cursor;
 		// tabs with changed settings are listed too, since gain 0 makes a tab inaudible.
@@ -141,6 +165,7 @@ function render () {
 				if (iconUrl) icon.src = iconUrl
 				else icon.removeAttribute('src')
 			}
+			showLimited(node, limited[tab.id] || [], stored[tab.id].gain)
 			checkAvailable(tab, node)
 			// Moving a node under the cursor would cancel a slider drag, so only move it when out of place
 			if (elementsList.children[i] !== node)
@@ -160,5 +185,9 @@ function render () {
 
 browser.tabs.onUpdated.addListener(render, { properties: ['audible', 'title', 'favIconUrl', 'mutedInfo', 'status', 'discarded'] })
 browser.tabs.onRemoved.addListener(render)
+// Content scripts' messages reach the popup too, after the background
+browser.runtime.onMessage.addListener(msg => {
+	if (msg.type === 'limited') render()
+})
 render()
 reporter.bindConsent(document.getElementById('send-reports'))

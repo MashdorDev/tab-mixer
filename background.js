@@ -9,6 +9,9 @@ const defaults = { gain: 1, pan: 0, mono: false, flip: false, seq: 0 }
 // One promise per tab: every change mutates the same object synchronously, so concurrent sets
 // for different controls can't lose each other's fields
 const states = new Map()
+// Why some media in a tab only gets volume down: 'cross-origin' or 'page-audio', per tab id.
+// Only true for the page that reported it, so it stays out of the session data.
+const limits = new Map()
 
 function stateOf (tid) {
 	if (!states.has(tid)) {
@@ -28,7 +31,14 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 		return stateOf(msg.tabId ?? sender.tab.id)
 	if (msg.type === 'list') {
 		return browser.tabs.query({}).then(tabs => Promise.all(tabs.map(tab => stateOf(tab.id)))
-			.then(list => Object.fromEntries(tabs.map((tab, i) => [tab.id, list[i]]))))
+			.then(list => ({
+				settings: Object.fromEntries(tabs.map((tab, i) => [tab.id, list[i]])),
+				limited: Object.fromEntries([...limits].map(([tid, reasons]) => [tid, [...reasons]])),
+			})))
+	}
+	if (msg.type === 'limited' && sender.tab) {
+		if (!limits.has(sender.tab.id)) limits.set(sender.tab.id, new Set())
+		limits.get(sender.tab.id).add(msg.reason)
 	}
 	if (msg.type === 'set') {
 		return stateOf(msg.tabId).then(state => {
@@ -47,4 +57,8 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 	}
 })
 
-browser.tabs.onRemoved.addListener(tid => states.delete(tid))
+browser.tabs.onUpdated.addListener(tid => limits.delete(tid), { properties: ['url'] })
+browser.tabs.onRemoved.addListener(tid => {
+	states.delete(tid)
+	limits.delete(tid)
+})
