@@ -4,7 +4,9 @@ A Firefox extension that sets the volume, pan, mono and left/right flip of each 
 
 Gain goes from 0 to 5x. Pages are only routed through Web Audio once a setting differs from the default.
 
-Cross-origin `<audio>` and `<video>` (media served from another domain without CORS) goes silent when routed through Web Audio, so it can't be adjusted. Press Reset and reload the tab to get the sound back. YouTube works.
+Cross-origin `<audio>` and `<video>` (media served from another domain without CORS) would go silent in Web Audio, and media the page already plays through its own Web Audio graph can't be taken over. Tab Mixer sets the element's own volume for those instead, so their volume can only go down: no boost, pan, mono or flip. The popup says so on that tab's row. YouTube gets every control.
+
+A tab can still go silent if one of its media elements switches to a cross-origin source after Tab Mixer took it over. Press Reset and reload the tab to get the sound back.
 
 ## Run it
 
