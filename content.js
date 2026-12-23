@@ -236,7 +236,8 @@ function setupContext () {
 }
 
 function apply (newSettings) {
-	if (newSettings.seq < settings.seq) return
+	// A frame outside any tab, like the about:blank the toolbar popup loads first, gets no settings
+	if (!newSettings || newSettings.seq < settings.seq) return
 	settings = newSettings
 	excluded = settings.excluded === true
 	if (!ctx) {
