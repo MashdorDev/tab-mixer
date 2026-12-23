@@ -27,16 +27,16 @@ GLITCHTIP = 'glitchtip.dorzairi.com'
 TONE_PEAK = 0.25
 
 
-def tone_wav():
-    """One second of a stereo 440 Hz sine; a whole number of cycles, so the loop has no click."""
+def tone_wav(channels=2):
+    """One second of a 440 Hz sine; a whole number of cycles, so the loop has no click."""
     rate = 44100
     frames = bytearray()
     for i in range(rate):
         s = int(32767 * TONE_PEAK * math.sin(2 * math.pi * 440 * i / rate))
-        frames += struct.pack('<hh', s, s)
+        frames += struct.pack('<' + 'h' * channels, *[s] * channels)
     buf = io.BytesIO()
     with wave.open(buf, 'wb') as w:
-        w.setnchannels(2)
+        w.setnchannels(channels)
         w.setsampwidth(2)
         w.setframerate(rate)
         w.writeframes(bytes(frames))
@@ -58,6 +58,8 @@ class Site(http.server.SimpleHTTPRequestHandler):
         path = self.path.split('?')[0]
         if path == '/tone.wav':
             return self.reply(self.server.tone, 'audio/wav')
+        if path == '/tone-mono.wav':
+            return self.reply(self.server.tone_mono, 'audio/wav')
         if path == '/proxy.pac':
             port = self.server.server_address[1]
             pac = (f'function FindProxyForURL(url, host) {{ return host === "{GLITCHTIP}" '
@@ -74,6 +76,7 @@ def start_site():
     server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Site, directory=SITE))
     server.daemon_threads = True
     server.tone = tone_wav()
+    server.tone_mono = tone_wav(1)
     server.connects = []
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
@@ -211,9 +214,12 @@ class Browser:
         return win['id'], tid
 
     def wait_loaded(self, tid, audible):
-        # Generous for a loaded machine; on an idle one a page is playing in well under a second
-        tab = poll(lambda: self.tab(tid), lambda t: t['status'] == 'complete' and (t['audible'] or not audible), 30)
-        assert tab['status'] == 'complete' and (tab['audible'] or not audible), tab
+        # Generous for a loaded machine; on an idle one a page is playing in well under a second.
+        # A new tab is complete on about:blank first, and settings set there go when it moves to the site's host.
+        def loaded(t):
+            return t['status'] == 'complete' and t['url'] != 'about:blank' and (t['audible'] or not audible)
+        tab = poll(lambda: self.tab(tid), loaded, 30)
+        assert loaded(tab), tab
 
     def tab(self, tid):
         return self.call('return await browser.tabs.get(args[0])', tid)
@@ -258,6 +264,33 @@ class Browser:
     def popup(self):
         return Popup(self)
 
+    def shortcut(self, tid, command):
+        """Brings the tab to the front of its window and fires the key element Firefox built for the command's
+        shortcut, which is what its key press does. Returns the shortcut, so a test can check the binding."""
+        result = self.chrome("""
+            const [addonId, tid, command, done] = arguments
+            const { ShortcutUtils } = ChromeUtils.importESModule('resource://gre/modules/ShortcutUtils.sys.mjs')
+            const ext = WebExtensionPolicy.getByID(addonId).extension
+            const tab = ext.tabManager.get(tid).nativeTab
+            const win = tab.ownerDocument.defaultView
+            win.gBrowser.selectedTab = tab
+            ext.shortcuts.allCommands().then(commands => {
+                const { shortcut } = commands.find(c => c.name === command)
+                const parts = shortcut.split('+')
+                const [attr, value] = ShortcutUtils.getKeyAttribute(parts.pop())
+                const modifiers = ShortcutUtils.getModifiersAttribute(parts)
+                const key = [...win.document.querySelectorAll('#ext-keyset-id-' + ext.shortcuts.id + ' key')]
+                    .find(k => k.getAttribute(attr) === value && k.getAttribute('modifiers') === modifiers)
+                if (!key) return done({ error: 'no key element for ' + shortcut })
+                key.dispatchEvent(new win.Event('command'))
+                done({ shortcut, modifiers })
+            }, e => done({ error: String(e) }))""", self.addon_id, tid, command)
+        assert 'error' not in result, result
+        return result
+
+    def badge(self, tid):
+        return self.call('return await browser.browserAction.getBadgeText({ tabId: args[0] })', tid)
+
     def cleanup(self):
         """Closes what the test opened and puts the preferences back to their defaults."""
         for handle in self.driver.window_handles:
@@ -269,6 +302,10 @@ class Browser:
         self.call(POPUP + 'if (popup) popup.close();'
                   'await browser.tabs.remove(args[0]).catch(() => {});'
                   'for (const w of args[1]) await browser.windows.remove(w).catch(() => {});'
+                  # The background ignores storage events for the site lists, which only it writes
+                  "const { sites, excluded } = await browser.runtime.sendMessage({ type: 'prefs' });"
+                  "for (const host in sites) await browser.runtime.sendMessage({ type: 'forget', host });"
+                  "for (const host in excluded) await browser.runtime.sendMessage({ type: 'include', host });"
                   'const saved = await browser.storage.local.get(null);'
                   'if (Object.keys(saved).length) await browser.storage.local.clear()',
                   self.tabs, self.windows)
@@ -302,10 +339,12 @@ class Popup:
         """The row's state as the user sees it; waits until ok(row) or the timeout."""
         return poll(lambda: self.js(ROW + """
             if (!li) return null
-            const limited = li.querySelector('.element-limited')
+            const status = li.querySelector('.element-status')
             const gain = li.querySelector('.element-gain-num')
             return {
-                limited: limited.hidden ? null : limited.textContent,
+                status: status.textContent,
+                statusTitle: status.title,
+                warn: status.classList.contains('element-status-warn'),
                 unavailable: li.classList.contains('element-unavailable'),
                 controlsDisabled: li.querySelector('.element-gain').disabled,
                 goDisabled: li.querySelector('.element-go').disabled,

@@ -3,7 +3,7 @@ from pytest import approx
 
 from helpers import poll
 
-CROSS_NOTE = 'Media from another site: volume can only go down'
+LIMITED = 'Volume only, can only go down'
 
 
 def test_cross_origin_media_falls_back_to_element_volume(b):
@@ -17,19 +17,19 @@ def test_cross_origin_media_falls_back_to_element_volume(b):
     assert p['volumes'] == [1] and p['routed'] == 0, p
 
 
-def test_cross_origin_row_shows_limited_line(b):
+def test_cross_origin_row_shows_limited_status(b):
     b.open_tab('cross.html', 'Cross row')
     popup = b.popup()
-    row = popup.row('Cross row', lambda r: r and r['limited'])
-    assert row['limited'] == CROSS_NOTE, row
+    row = popup.row('Cross row', lambda r: r and r['status'] == LIMITED)
+    assert row['status'] == LIMITED and row['warn'] and row['statusTitle'] == 'Media from another site', row
     # The slider keeps its full range for any same-origin media in the tab
     assert row['gainMax'] == '5' and not row['controlsDisabled'], row
 
 
-def test_same_origin_row_has_no_limited_line(b):
+def test_same_origin_row_has_no_limited_status(b):
     b.open_tab('tone.html', 'Same row')
-    row = b.popup().row('Same row')
-    assert row['limited'] is None and not row['unavailable'], row
+    row = b.popup().row('Same row', lambda r: r and r['status'])
+    assert row['status'] == 'Default' and not row['unavailable'], row
 
 
 def test_page_volume_change_keeps_the_gain_on_top(b):

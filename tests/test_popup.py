@@ -16,9 +16,9 @@ def test_about_addons_row_is_unavailable(b):
 def test_page_without_media_row_is_available(b):
     tid = b.open_tab('nomedia.html', 'Quiet text', audible=False)
     b.set(tid, pan=0.1)
-    # Waits out checkAvailable's answer, which comes after the first render
-    row = b.popup().row('Quiet text', lambda r: r and r['unavailable'], 1)
-    assert not row['unavailable'] and not row['controlsDisabled'] and row['limited'] is None, row
+    # The status line fills in once the content script answered
+    row = b.popup().row('Quiet text', lambda r: r and r['status'])
+    assert not row['unavailable'] and not row['controlsDisabled'] and row['status'] == 'No media found', row
 
 
 def test_clicking_a_row_focuses_its_tab_and_window(b):
@@ -47,3 +47,28 @@ def test_reset_puts_the_tab_back_to_default(b):
     assert (state['gain'], state['pan'], state['mono'], state['flip']) == (1, 0, False, False), state
     b.wait_gain(tid, 1)
     assert popup.row('Reset tone')['gain'] == '1.00'
+
+
+def test_status_lines(b):
+    b.open_tab('tone.html', 'Plain tone')
+    loud = b.open_tab('tone.html', 'Loud row')
+    b.set(loud, gain=2)
+    b.open_tab('cross.html', 'Cross status')
+    quiet = b.open_tab('nomedia.html', 'Empty page', audible=False)
+    b.set(quiet, pan=0.1)
+    addons = b.open_privileged('about:addons')
+    b.set(addons, pan=0.1)
+    popup = b.popup()
+    expected = {
+        'Plain tone': ('Default', False),
+        'Loud row': ('Boosting', False),
+        'Cross status': ('Volume only, can only go down', True),
+        'Empty page': ('No media found', False),
+        b.tab(addons)['title']: ('Can\'t control this page', True),
+    }
+    for title, (status, warn) in expected.items():
+        row = popup.row(title, lambda r: r and r['status'] == status)
+        assert (row['status'], row['warn']) == (status, warn), (title, row)
+    # The status follows the row's own controls straight away
+    popup.type_gain('Loud row', 1)
+    assert popup.row('Loud row', lambda r: r['status'] == 'Default')['status'] == 'Default'

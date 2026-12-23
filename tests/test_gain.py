@@ -1,7 +1,9 @@
 """Gain on the tab's Web Audio graph, measured as output RMS over input RMS."""
+import math
+
 from pytest import approx
 
-from helpers import poll
+from helpers import TONE_PEAK, poll
 
 
 def test_background_tab_keeps_gain_after_popup_closes(b):
@@ -56,3 +58,29 @@ def test_page_without_media_gets_no_audio_context(b):
     b.set(tid, gain=2)
     p = poll(lambda: b.probe(tid), lambda p: p['settings']['gain'] == 2)
     assert p['settings']['gain'] == 2 and p['ctx'] is None and p['known'] == 0, p
+
+
+def test_pan_turns_the_far_channel_down_and_never_raises_the_level(b):
+    tid = b.open_tab('tone.html', 'Panned tone')
+    b.set(tid, flip=True)
+    b.wait_gain(tid, 1)
+    center = b.measure(tid)
+    assert center['left'] == approx(TONE_PEAK, rel=0.05) and center['right'] == approx(TONE_PEAK, rel=0.05), center
+    for pan, far in [(1, 0), (0.5, math.cos(math.pi / 4)), (-0.5, math.cos(math.pi / 4))]:
+        b.set(tid, pan=pan)
+        assert poll(lambda: b.probe(tid)['settings']['pan'], lambda p: p == pan) == pan
+        m = b.measure(tid)
+        # Flipped: the left output is the right input, which pan > 0 keeps
+        near, other = (m['left'], m['right']) if pan > 0 else (m['right'], m['left'])
+        assert near <= center['left'] * 1.02 and near == approx(TONE_PEAK, rel=0.05), (pan, m)
+        assert other == approx(far * TONE_PEAK, abs=0.01), (pan, m)
+
+
+def test_mono_source_keeps_its_level_at_center(b):
+    tid = b.open_tab('mono.html', 'Mono tone')
+    # Any change routes the page; flip leaves a mono source as it is
+    b.set(tid, flip=True)
+    b.wait_gain(tid, 1)
+    m = b.measure(tid)
+    assert m['left'] == approx(TONE_PEAK, rel=0.05) and m['right'] == approx(TONE_PEAK, rel=0.05), m
+    assert m['ratio'] == approx(1, rel=0.05), m

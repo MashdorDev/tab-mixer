@@ -50,3 +50,14 @@ def test_prevent_clipping_holds_the_peak(b):
     assert peak == approx(8 * TONE_PEAK, rel=0.05)
     popup.click('#limiter')
     assert poll(lambda: b.measure(tid)['peak'], lambda p: p < 1.1) < 1.1
+
+
+def test_prevent_clipping_keeps_50x_under_full_scale(b):
+    tid = b.open_tab('tone.html', 'Fifty tone')
+    b.storage(maxGain=50)
+    assert poll(lambda: b.send({'type': 'prefs'})['maxGain'], lambda m: m == 50) == 50
+    b.set(tid, gain=50)
+    b.wait_gain(tid, 50)
+    m = b.measure(tid, 1000)
+    # The limiter alone lets about 1.09 through; the soft clipper after it rounds that off below 1
+    assert max(m['peak'], m['left'], m['right']) <= 1.0, m

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Protected tone</title>
+<audio loop></audio>
+<script>
+	const title = new URLSearchParams(location.search).get('title')
+	if (title) document.title = title
+	// protected.mp4 is tone.wav's sine, Clear Key encrypted (CENC) and fragmented for MSE:
+	// ffmpeg -f lavfi -i sine=frequency=440:duration=2 -af volume=-12dB -ac 2 -c:a aac
+	//   -movflags frag_keyframe+empty_moov+default_base_moof -encryption_scheme cenc-aes-ctr
+	//   -encryption_key KEY -encryption_kid KID protected.mp4
+	const KID = '0123456789abcdef0123456789abcdef'
+	const KEY = '6c7fda5e6c8b4b4d9c1e2a3b4c5d6e7f'
+	const b64url = hex => btoa(String.fromCharCode(...hex.match(/../g).map(h => parseInt(h, 16))))
+		.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+	const audio = document.querySelector('audio')
+
+	async function start () {
+		const access = await navigator.requestMediaKeySystemAccess('org.w3.clearkey', [{
+			initDataTypes: ['keyids'],
+			audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }],
+		}])
+		const keys = await access.createMediaKeys()
+		await audio.setMediaKeys(keys)
+		const session = keys.createSession()
+		session.addEventListener('message', () => {
+			const license = { keys: [{ kty: 'oct', kid: b64url(KID), k: b64url(KEY) }], type: 'temporary' }
+			session.update(new TextEncoder().encode(JSON.stringify(license)))
+		})
+		await session.generateRequest('keyids', new TextEncoder().encode(JSON.stringify({ kids: [b64url(KID)] })))
+		const source = new MediaSource()
+		audio.src = URL.createObjectURL(source)
+		await new Promise(resolve => source.addEventListener('sourceopen', resolve, { once: true }))
+		const buffer = source.addSourceBuffer('audio/mp4; codecs="mp4a.40.2"')
+		buffer.appendBuffer(await (await fetch('protected.mp4')).arrayBuffer())
+		await new Promise(resolve => buffer.addEventListener('updateend', resolve, { once: true }))
+		source.endOfStream()
+		await audio.play()
+	}
+	start().catch(err => { document.title = `Failed: ${err}` })
+</script>
