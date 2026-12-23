@@ -19,7 +19,7 @@
   },
   "permissions": [
     "tabs",
-    "storage",
+    "sessions",
     "<all_urls>"
   ],
   "background": {
