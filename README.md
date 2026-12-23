@@ -1,26 +1,23 @@
-[![unlicense](https://img.shields.io/badge/un-license-green.svg?style=flat)](https://unlicense.org)
-[![Mozilla Add-on](https://img.shields.io/amo/users/soundfixer?color=orange&logo=firefox-browser&logoColor=white)](https://addons.mozilla.org/firefox/addon/soundfixer/)
-[![Support me on Patreon](https://img.shields.io/badge/dynamic/json?logo=patreon&color=%23e85b46&label=support%20me%20on%20patreon&query=data.attributes.patron_count&suffix=%20patrons&url=https%3A%2F%2Fwww.patreon.com%2Fapi%2Fcampaigns%2F9395291)](https://www.patreon.com/valpackett)
+# Tab Mixer
 
-# SoundFixer
+A Firefox extension that sets the volume, pan, mono and left/right flip of each tab separately. Open the popup from any tab to change a tab playing in the background. Each tab keeps its settings across reloads until it is closed.
 
-![Screenshot](https://addons.mozilla.org/user-media/previews/full/291/291937.png?modified=1701909437)
+Gain goes from 0 to 5x. Pages are only routed through Web Audio once a setting differs from the default.
 
-a WebExtension that lets you fix annoying sound problems on the web (e.g. in YouTube videos): sound in one channel only, too quiet even at maximum volume, too loud even at minimum volume.
+Cross-origin `<audio>` and `<video>` (media served from another domain without CORS) goes silent when routed through Web Audio, so it can't be adjusted. YouTube works.
 
-[Download on addons.mozilla.org](https://addons.mozilla.org/firefox/addon/soundfixer/)!
+## Run it
 
-(NOTE: this SoundFixer only exists for Firefox! Anything uploaded to other browsers' extension stores is not mine! Please don't report bugs to me if you use those.)
+Load it for one session in `about:debugging` > This Firefox > Load Temporary Add-on, and pick `manifest.json`. Firefox 140 or later.
 
-No more "[Plug your headphones only halfway into the jack](https://news.ycombinator.com/item?id=11912213)" :D
+For a permanent install, sign it as an unlisted add-on with AMO API keys:
 
-(Unfortunately, doesn't work on all websites — specifically, we're not allowed to use the Web Audio API from a cross-domain `<audio>` source. Thankfully, YouTube is not cross-domain!)
+```
+npx web-ext sign --channel unlisted --api-key "$WEB_EXT_API_KEY" --api-secret "$WEB_EXT_API_SECRET"
+```
 
-## Contributing
+Bump `version` in `manifest.json` before each signing.
 
-By participating in this project you agree to follow the [Contributor Code of Conduct](https://contributor-covenant.org/version/1/4/) and to release your contributions under the Unlicense.
+## Credit
 
-## License
-
-This is free and unencumbered software released into the public domain.  
-For more information, please refer to the `UNLICENSE` file or [unlicense.org](https://unlicense.org).
+Forked from [SoundFixer](https://github.com/valpackett/soundfixer) by Val Packett. Released under the Unlicense, like the original; see `UNLICENSE`.

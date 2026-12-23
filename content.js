@@ -37,7 +37,7 @@ function attach (el) {
 			source = ctx.createMediaElementSource(el)
 		} catch (err) {
 			// Already captured by the page's own AudioContext
-			console.debug('SoundFixer', err)
+			console.debug('Tab Mixer', err)
 			return
 		}
 		sources.set(el, source)
