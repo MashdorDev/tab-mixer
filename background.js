@@ -71,16 +71,59 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 	}
 	if (msg.type === 'media' && sender.tab)
 		media.set(sender.tab.id, media.get(sender.tab.id) || msg.routed)
-	if (msg.type === 'set') {
-		return Promise.all([stateOf(msg.tabId), prefsLoaded]).then(([state]) => {
-			Object.assign(state, msg.settings)
-			state.gain = Math.min(Math.max(state.gain, 0), prefs.maxGain)
-			update(msg.tabId, state)
-			return state
-		})
-	}
+	if (msg.type === 'set')
+		return set(msg.tabId, msg.settings)
 })
 
+function set (tid, settings) {
+	return Promise.all([stateOf(tid), prefsLoaded]).then(([state]) => {
+		Object.assign(state, settings)
+		state.gain = Math.min(Math.max(state.gain, 0), prefs.maxGain)
+		update(tid, state)
+		return state
+	})
+}
+
+// Shortcuts step the gain along powers of 1.25, so stepping across 1x always stops on it
+const step = 1.25
+// The gain a tab had before the mute shortcut, per tab id
+const unmuteGains = new Map()
+const badgeTimers = new Map()
+
+function nextSettings (command, tid, gain) {
+	if (command === 'reset') return { gain: 1, pan: 0, mono: false, flip: false }
+	if (command === 'mute' && gain > 0) {
+		unmuteGains.set(tid, gain)
+		return { gain: 0 }
+	}
+	// No power of 1.25 is 0, so volume up from 0 unmutes too
+	if (gain === 0)
+		return { gain: command === 'volume-down' ? 0 : unmuteGains.get(tid) ?? 1 }
+	const n = Math.log(gain) / Math.log(step)
+	// The margin keeps a gain already on a stop from counting as between two
+	return { gain: step ** (command === 'volume-up' ? Math.floor(n + 1e-9) + 1 : Math.ceil(n - 1e-9) - 1) }
+}
+
+// "2.4x" on the toolbar icon for a moment, since the popup is closed while a shortcut is used
+function showBadge (tid, gain) {
+	const text = gain === 0 ? 'Mute' : `${gain >= 10 ? Math.round(gain) : +gain.toFixed(1)}x`
+	clearTimeout(badgeTimers.get(tid))
+	browser.browserAction.setBadgeText({ text, tabId: tid })
+		.catch(err => console.debug(`tab ${tid}`, err))
+	badgeTimers.set(tid, setTimeout(_ => {
+		badgeTimers.delete(tid)
+		browser.browserAction.setBadgeText({ text: null, tabId: tid })
+			.catch(err => console.debug(`tab ${tid}`, err))
+	}, 2000))
+}
+
+// The tab is the active one of the focused window, fullscreen included
+browser.commands.onCommand.addListener((command, tab) => {
+	Promise.all([stateOf(tab.id), prefsLoaded])
+		.then(([state]) => set(tab.id, nextSettings(command, tab.id, state.gain)))
+		.then(state => showBadge(tab.id, state.gain))
+		.catch(err => reporter.capture(err))
+})
 
 browser.storage.onChanged.addListener((changes, area) => {
 	if (area !== 'local') return
@@ -118,4 +161,5 @@ browser.tabs.onRemoved.addListener(tid => {
 	states.delete(tid)
 	limits.delete(tid)
 	media.delete(tid)
+	unmuteGains.delete(tid)
 })

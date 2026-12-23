@@ -314,4 +314,23 @@ browser.runtime.onMessage.addListener(msg => {
 	if (msg.type === 'limited' || msg.type === 'media') render()
 })
 render()
+
+// The bindings as they are now, after any change in about:addons
+browser.commands.getAll().then(commands => {
+	const list = document.getElementById('shortcuts')
+	for (const command of commands) {
+		const name = document.createElement('dt')
+		const keys = document.createElement('dd')
+		name.textContent = command.description
+		if (command.shortcut) {
+			keys.appendChild(document.createElement('kbd')).textContent = command.shortcut
+		} else {
+			keys.textContent = 'Not set'
+		}
+		list.append(name, keys)
+	}
+}).catch(err => {
+	console.error(err)
+	reporter.capture(err)
+})
 reporter.bindConsent(document.getElementById('send-reports'))
