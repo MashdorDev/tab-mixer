@@ -1,2 +1,5 @@
 .amo-upload-uuid
 web-ext-artifacts/
+tests/.venv/
+__pycache__/
+.pytest_cache/

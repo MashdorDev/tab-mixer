@@ -20,6 +20,10 @@ npx web-ext sign --channel unlisted --api-key "$WEB_EXT_API_KEY" --api-secret "$
 
 Bump `version` in `manifest.json` before each signing.
 
+## Run the tests
+
+`tests/run.sh` runs the suite in headless Firefox (Python 3; it sets up `tests/.venv` on the first run). Add `--youtube` for the online YouTube check, or `-k popup` to run one area.
+
 ## Credit
 
 Forked from [SoundFixer](https://github.com/valpackett/soundfixer) by Val Packett. Released under the Unlicense, like the original; see `UNLICENSE`.
