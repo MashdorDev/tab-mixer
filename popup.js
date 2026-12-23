@@ -97,19 +97,9 @@ const limitNotes = {
 	'page-audio': 'This page mixes its own audio: volume can only go down',
 }
 
-// Gain above 1 doesn't reach that media, so the row tops out at 1. The stored gain stays,
-// since other media in the tab may still get it.
-function showLimited (node, reasons, gain) {
-	const max = reasons.length ? '1' : '5'
-	const range = node.querySelector('.element-gain')
-	const num = node.querySelector('.element-gain-num')
-	if (range.getAttribute('max') !== max) {
-		range.setAttribute('max', max)
-		num.setAttribute('max', max)
-		range.value = gain
-		num.value = Math.min(gain, max).toFixed(2)
-	}
-	// One line is enough: both reasons mean the same for the controls
+// The slider keeps its full range: other media in the same tab, such as the main video next to
+// a cross-origin ad, still gets a boost. One line is enough, both reasons mean the same for it.
+function showLimited (node, reasons) {
 	const reason = Object.keys(limitNotes).find(r => reasons.includes(r))
 	const note = node.querySelector('.element-limited')
 	note.textContent = reason ? limitNotes[reason] : ''
@@ -165,7 +155,7 @@ function render () {
 				if (iconUrl) icon.src = iconUrl
 				else icon.removeAttribute('src')
 			}
-			showLimited(node, limited[tab.id] || [], stored[tab.id].gain)
+			showLimited(node, limited[tab.id] || [])
 			checkAvailable(tab, node)
 			// Moving a node under the cursor would cancel a slider drag, so only move it when out of place
 			if (elementsList.children[i] !== node)
