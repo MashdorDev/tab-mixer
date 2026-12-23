@@ -70,7 +70,8 @@ function onVolumeChange () {
 }
 
 // Encrypted media comes out of a MediaElementAudioSourceNode as silence, so it only ever gets element.volume.
-// Whether media is encrypted shows once its first data loads, which can be after play(): nothing is routed before.
+// Whether media is encrypted shows once it has data to play, which can be after play(): nothing is routed before.
+// canplay rather than loadeddata, which doesn't fire again when a seek drops the element back to metadata only.
 function held (el) {
 	if (sources.has(el)) return false
 	if (excluded) {
@@ -79,7 +80,7 @@ function held (el) {
 		return true
 	}
 	if (el.readyState < el.HAVE_CURRENT_DATA) {
-		el.addEventListener('loadeddata', onLoaded)
+		el.addEventListener('canplay', onCanPlay)
 		return true
 	}
 	if (el.mediaKeys || encrypted.has(el)) {
@@ -90,7 +91,7 @@ function held (el) {
 	return false
 }
 
-const onLoaded = reporter.guard(function () {
+const onCanPlay = reporter.guard(function () {
 	if (ctx) route(this)
 })
 

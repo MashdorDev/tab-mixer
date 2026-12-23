@@ -237,10 +237,10 @@ function render () {
 	]).then(([tabs, [activeTab], { settings: stored, limited, excluded }]) => {
 		// Private tabs are only listed in a private window's popup, so their titles stay out of normal windows.
 		// A shown tab stays until it closes, so a pause can't pull its row from under the cursor;
-		// tabs the user changed are listed too, since gain 0 makes a tab inaudible. Tabs on their site's settings
-		// or the default gain aren't, or a default other than 1x would list every tab.
-		const shown = tabs.filter(tab => tab.incognito === activeTab.incognito &&
-			(tab.audible || tab.id === activeTab.id || nodes.has(tab.id) || (stored[tab.id].own && changed(stored[tab.id]))))
+		// tabs the user changed are listed too, and any at gain 0, which makes a tab inaudible. Other tabs on their
+		// site's settings or the default gain aren't, or a default other than 1x would list every tab.
+		const shown = tabs.filter(tab => tab.incognito === activeTab.incognito && (tab.audible || tab.id === activeTab.id ||
+			nodes.has(tab.id) || (stored[tab.id].own && changed(stored[tab.id])) || stored[tab.id].gain == 0))
 		// The current tab first, the rest in tab strip order
 		shown.sort((a, b) => (b.id === activeTab.id) - (a.id === activeTab.id))
 		for (const [tid, node] of nodes) {
@@ -281,7 +281,8 @@ function render () {
 				if (iconUrl) icon.src = iconUrl
 				else icon.removeAttribute('src')
 			}
-			showLimited(node, limited[tab.id] || [])
+			// An excluded page may report a limit before it hears it is excluded
+			showLimited(node, node.exclusion ? [] : limited[tab.id] || [])
 			checkAvailable(tab, node)
 			// Moving a node under the cursor would cancel a slider drag, so only move it when out of place
 			if (elementsList.children[i] !== node)
