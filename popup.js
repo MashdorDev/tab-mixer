@@ -51,7 +51,7 @@ function show (node, settings) {
 	node.querySelector('.element-flip').checked = settings.flip
 }
 
-function createNode (tab) {
+function createNode (tab, settings) {
 	const tid = tab.id
 	const node = document.createElement('li')
 	node.appendChild(document.importNode(elementsTpl.content, true))
@@ -66,19 +66,38 @@ function createNode (tab) {
 		show(node, settings)
 		for (const key in settings) send(tid, key, settings[key])
 	}
-	browser.runtime.sendMessage({ type: 'get', tabId: tid }).then(settings => show(node, settings))
+	const icon = node.querySelector('.element-icon')
+	icon.addEventListener('error', _ => icon.removeAttribute('src'))
+	show(node, settings)
 	return node
 }
 
+function changed (s) {
+	return s.gain != 1 || s.pan != 0 || s.mono || s.flip
+}
+
+// One render at a time; events arriving meanwhile collapse into one more,
+// so a slow query can't overwrite a newer list
+let rendering = false
+let renderAgain = false
 function render () {
-	return Promise.all([
+	if (rendering) {
+		renderAgain = true
+		return
+	}
+	rendering = true
+	Promise.all([
 		browser.tabs.query({}),
 		browser.tabs.query({ currentWindow: true, active: true }),
 		browser.runtime.sendMessage({ type: 'list' }),
 	]).then(([tabs, [activeTab], stored]) => {
-		// Tabs with changed settings stay listed: gain 0 makes a tab inaudible
-		const shown = tabs.filter(tab => tab.audible || tab.id === activeTab.id ||
-			(stored[tab.id] && (stored[tab.id].gain != 1 || stored[tab.id].pan != 0 || stored[tab.id].mono || stored[tab.id].flip)))
+		// Private tabs are only listed in a private window's popup, so their titles stay out of normal windows.
+		// A shown tab stays until it closes, so a pause can't pull its row from under the cursor;
+		// tabs with changed settings are listed too, since gain 0 makes a tab inaudible.
+		const shown = tabs.filter(tab => tab.incognito === activeTab.incognito &&
+			(tab.audible || tab.id === activeTab.id || nodes.has(tab.id) || changed(stored[tab.id])))
+		// The current tab first, the rest in tab strip order
+		shown.sort((a, b) => (b.id === activeTab.id) - (a.id === activeTab.id))
 		for (const [tid, node] of nodes) {
 			if (!shown.some(tab => tab.id === tid)) {
 				node.remove()
@@ -87,21 +106,34 @@ function render () {
 		}
 		shown.forEach((tab, i) => {
 			if (!nodes.has(tab.id))
-				nodes.set(tab.id, createNode(tab))
+				nodes.set(tab.id, createNode(tab, stored[tab.id]))
 			const node = nodes.get(tab.id)
 			const label = node.querySelector('.element-label')
 			label.textContent = tab.title
 			label.title = tab.title
-			label.classList.toggle('element-not-playing', !tab.audible)
+			label.classList.toggle('element-not-playing', !tab.audible || tab.mutedInfo.muted)
 			node.querySelector('.element-this-tab').hidden = tab.id !== activeTab.id
-			if (tab.favIconUrl) node.querySelector('.element-icon').src = tab.favIconUrl
+			// Favicons of Firefox's own pages are chrome: URLs an extension page may not load
+			const iconUrl = /^(https?|data):/.test(tab.favIconUrl) ? tab.favIconUrl : ''
+			const icon = node.querySelector('.element-icon')
+			if (icon.dataset.url !== iconUrl) {
+				icon.dataset.url = iconUrl
+				if (iconUrl) icon.src = iconUrl
+				else icon.removeAttribute('src')
+			}
 			// Moving a node under the cursor would cancel a slider drag, so only move it when out of place
 			if (elementsList.children[i] !== node)
 				elementsList.insertBefore(node, elementsList.children[i] || null)
 		})
+	}).catch(err => console.error(err)).then(_ => {
+		rendering = false
+		if (renderAgain) {
+			renderAgain = false
+			render()
+		}
 	})
 }
 
-browser.tabs.onUpdated.addListener(render, { properties: ['audible', 'title'] })
+browser.tabs.onUpdated.addListener(render, { properties: ['audible', 'title', 'favIconUrl', 'mutedInfo'] })
 browser.tabs.onRemoved.addListener(render)
 render()
