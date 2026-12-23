@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The Long Field, trailer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23502f7e'/%3E%3Cpath d='M3 5h10v6H3z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/site.css">
+<header><b>films</b><nav><span>Now showing</span><span>Coming soon</span><span>My list</span></nav></header>
+<main>
+	<div>
+		<video class="player" poster="/long-field.svg" loop></video>
+		<h1>The Long Field, trailer</h1>
+		<p class="meta">Drama &middot; in cinemas in March</p>
+	</div>
+	<aside>
+		<h2>More trailers</h2>
+		<ol>
+			<li><i style="background:#8d6a9f"></i><div>Salt and Iron<span>Trailer</span></div></li>
+			<li><i style="background:#c5baaf"></i><div>The Quiet Coast<span>Trailer</span></div></li>
+		</ol>
+	</aside>
+</main>
+<script>
+	// Clear Key encrypted audio, as in tests/site/protected.html, so Firefox treats it as DRM media
+	const KID = '0123456789abcdef0123456789abcdef'
+	const KEY = '6c7fda5e6c8b4b4d9c1e2a3b4c5d6e7f'
+	const b64url = hex => btoa(String.fromCharCode(...hex.match(/../g).map(h => parseInt(h, 16))))
+		.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+	const video = document.querySelector('video')
+
+	async function start () {
+		const access = await navigator.requestMediaKeySystemAccess('org.w3.clearkey', [{
+			initDataTypes: ['keyids'],
+			audioCapabilities: [{ contentType: 'audio/mp4; codecs="mp4a.40.2"' }],
+		}])
+		const keys = await access.createMediaKeys()
+		await video.setMediaKeys(keys)
+		const session = keys.createSession()
+		session.addEventListener('message', () => {
+			const license = { keys: [{ kty: 'oct', kid: b64url(KID), k: b64url(KEY) }], type: 'temporary' }
+			session.update(new TextEncoder().encode(JSON.stringify(license)))
+		})
+		await session.generateRequest('keyids', new TextEncoder().encode(JSON.stringify({ kids: [b64url(KID)] })))
+		const source = new MediaSource()
+		video.src = URL.createObjectURL(source)
+		await new Promise(resolve => source.addEventListener('sourceopen', resolve, { once: true }))
+		const buffer = source.addSourceBuffer('audio/mp4; codecs="mp4a.40.2"')
+		buffer.appendBuffer(await (await fetch('/protected.mp4')).arrayBuffer())
+		await new Promise(resolve => buffer.addEventListener('updateend', resolve, { once: true }))
+		source.endOfStream()
+		await video.play()
+	}
+	start()
+</script>

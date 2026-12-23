@@ -1,0 +1,26 @@
+/* The made-up sites in the store captures. Plain on purpose: the toolbar popup is the subject. */
+body { margin: 0; font: 15px/1.5 system-ui, sans-serif; color: #1d1d21; background: #fff; }
+header { display: flex; align-items: center; gap: 24px; padding: 12px 28px; border-bottom: 1px solid #e4e4e8; }
+header b { font-size: 18px; letter-spacing: -0.01em; }
+header nav { display: flex; gap: 18px; color: #5b5b66; font-size: 14px; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; padding: 22px 28px; }
+main.single { grid-template-columns: minmax(0, 640px); }
+h1 { font-size: 21px; line-height: 1.3; margin: 14px 0 4px; }
+.meta { color: #5b5b66; font-size: 14px; margin: 0 0 10px; }
+.player { width: 100%; aspect-ratio: 16 / 9; display: block; background: #000; border-radius: 10px; }
+audio { width: 100%; margin: 6px 0 4px; }
+aside h2 { font-size: 14px; margin: 0 0 10px; color: #5b5b66; }
+aside ol { list-style: none; margin: 0; padding: 0; }
+aside li { display: grid; grid-template-columns: 96px 1fr; gap: 10px; margin-bottom: 12px; font-size: 13px; line-height: 1.35; }
+aside li i { display: block; aspect-ratio: 16 / 9; border-radius: 6px; }
+aside li span { color: #5b5b66; display: block; }
+.cover { display: flex; gap: 22px; align-items: center; }
+.cover img { width: 180px; height: 180px; border-radius: 10px; flex: none; }
+.list { padding: 0; margin: 18px 0 0; }
+.list li { padding: 10px 0; border-top: 1px solid #e4e4e8; list-style: none; }
+.list span { color: #5b5b66; font-size: 13px; display: block; }
+@media (prefers-color-scheme: dark) {
+	body { color: #fbfbfe; background: #1c1b22; }
+	header, .list li { border-color: #3a3944; }
+	header nav, .meta, aside h2, aside li span, .list span { color: #bfbfc9; }
+}

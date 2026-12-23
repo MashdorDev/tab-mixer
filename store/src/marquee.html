@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- Marquee, 1400x560: ?img=<1136x696 window capture with the popup open> -->
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    html, body { margin: 0; width: 1400px; height: 560px; overflow: hidden; }
+    body {
+      position: relative;
+      background: #131b2e; color: #ffffff;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    .text { position: absolute; left: 80px; top: 0; bottom: 0; width: 500px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+    .name { display: flex; align-items: center; gap: 18px; font-size: 56px; font-weight: 650; letter-spacing: -0.02em; }
+    .name img { width: 76px; height: 76px; }
+    .line { font-size: 26px; line-height: 1.4; color: #d4cdf0; }
+    .shot {
+      position: absolute; left: 640px; top: 64px; width: 820px; height: 560px;
+      border-radius: 14px 0 0 0; overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+      background: #ffffff;
+    }
+    /* The right of the capture: toolbar, the popup and the page under it */
+    .shot img { position: absolute; left: -380px; top: 0; }
+  </style>
+</head>
+<body>
+  <div class="text">
+    <div class="name"><img src="../../docs/images/icon.svg" alt="">Tab Mixer</div>
+    <div class="line">Turn down a tab in the background, boost a quiet one up to 50x, and keep each tab's settings across reloads.</div>
+  </div>
+  <div class="shot"><img id="img" alt=""></div>
+  <script src="marquee.js"></script>
+</body>
+</html>
