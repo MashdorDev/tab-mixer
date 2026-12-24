@@ -248,10 +248,11 @@ class Browser:
 
     def measure(self, tid, ms=600):
         """RMS before and after the gain, and the output peak, over ms of the playing tone."""
-        # Freshly connected analysers read zeros for a moment
+        # The probe answers null until signal settles on the graph. YouTube reloads its watch page once
+        # after it starts playing, and the new page's graph carries signal about 3 s later.
         m = poll(lambda: self.call(
             "return await browser.tabs.sendMessage(args[0], { type: 'probe-measure', ms: args[1] }, { frameId: 0 })",
-            tid, ms), lambda m: m and m['in'] > 0.01, 3)
+            tid, ms), lambda m: m and m['in'] > 0.01, 10)
         assert not isinstance(m, Exception) and m and m['in'] > 0.01, f'no signal on the graph: {m}'
         m['ratio'] = m['out'] / m['in']
         return m

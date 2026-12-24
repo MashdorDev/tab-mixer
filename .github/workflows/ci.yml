@@ -1,7 +1,8 @@
 name: CI
 
 # The checks run locally before a release, on every push and pull request.
-# Nothing here publishes anything, so it needs no secrets and only read access.
+# A push to trunk that changes manifest.json's version also submits it to AMO and cuts a
+# GitHub Release; only those two jobs see secrets or get write access.
 
 on:
   push:
@@ -10,7 +11,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Each push to trunk gets its own group: a later push cancelling the run that carries a
+  # version bump, mid-submission or still queued, would lose that bump, because the later
+  # run compares against the already bumped manifest
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -56,6 +60,14 @@ jobs:
           tar -xf "$RUNNER_TEMP/firefox.tar.xz" -C "$RUNNER_TEMP"
           echo "FIREFOX=$RUNNER_TEMP/firefox/firefox" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/firefox/firefox" --version
+      # The runner has no sound card. Without an output device Firefox never marks a tab
+      # audible and the Web Audio graph reads silence, so every media test times out.
+      - name: Start a PulseAudio null sink
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci
+          pactl set-default-sink ci
       - name: Run the suite
         run: tests/run.sh
 
@@ -76,3 +88,136 @@ jobs:
           name: extension-build-${{ github.sha }}
           path: web-ext-artifacts/*.zip
           retention-days: 14
+
+  # The AMO submission and the GitHub Release run when manifest.json's version changes on a
+  # push to trunk, that is when a release PR is merged. Other merges publish nothing.
+  detect-version:
+    name: Detect version bump
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/trunk'
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: check
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          CURRENT="$(node -p "require('./manifest.json').version")"
+          echo "version=$CURRENT" >> "$GITHUB_OUTPUT"
+          # Compare with where trunk was before this push, so a push of several commits counts
+          # as one change. After a force push that commit is not fetched; the parent stands in,
+          # rather than an empty previous version that would resubmit the current one.
+          PREVIOUS_COMMIT="$(git rev-parse -q --verify "${BEFORE}^{commit}" 2>/dev/null || git rev-parse -q --verify HEAD^ || true)"
+          PREVIOUS=""
+          if [ -n "$PREVIOUS_COMMIT" ] && git cat-file -e "${PREVIOUS_COMMIT}:manifest.json" 2>/dev/null; then
+            PREVIOUS="$(git show "${PREVIOUS_COMMIT}:manifest.json" | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")"
+          fi
+          echo "Previous version: '${PREVIOUS:-<none>}' | Current version: '$CURRENT'"
+          if [ "$CURRENT" != "$PREVIOUS" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy-firefox:
+    name: Publish to Firefox (AMO)
+    runs-on: ubuntu-latest
+    needs: [build, detect-version]
+    if: needs.detect-version.outputs.changed == 'true'
+    outputs:
+      published: ${{ steps.sign.outputs.published }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # Until the AMO secrets are added to this repository, a version bump publishes nothing.
+      # A listed version can wait days for a reviewer, so the job ends once AMO has accepted the upload.
+      # The metadata and the log go to RUNNER_TEMP because the repo root is the directory web-ext
+      # packs (minus the ignore list in web-ext-config.mjs).
+      - name: web-ext sign --channel=listed
+        id: sign
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          VERSION: ${{ needs.detect-version.outputs.version }}
+        run: |
+          if [ -z "$AMO_JWT_ISSUER" ] || [ -z "$AMO_JWT_SECRET" ]; then
+            echo "::warning::AMO secrets are not set; skipping the Firefox publish."
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The CHANGELOG section becomes the version's release notes on AMO
+          node tools/release-notes.mjs "$VERSION" --amo amo-metadata.json > "$RUNNER_TEMP/amo-metadata.json"
+          set +e
+          npx --yes web-ext@8 sign \
+            --api-key="$AMO_JWT_ISSUER" \
+            --api-secret="$AMO_JWT_SECRET" \
+            --channel=listed \
+            --amo-metadata="$RUNNER_TEMP/amo-metadata.json" \
+            --approval-timeout=0 2>&1 | tee "$RUNNER_TEMP/sign.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          # A re-run after AMO already took this version has nothing new to publish or release
+          if [ "$status" -ne 0 ] && grep -q "already exists" "$RUNNER_TEMP/sign.log"; then
+            echo "::notice::AMO already has $VERSION; nothing to publish."
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [ "$status" -eq 0 ] || exit "$status"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+  # A GitHub Release with the build .zip, plus the AMO-signed .xpi when AMO already serves it,
+  # once AMO has accepted this version
+  release:
+    name: GitHub Release
+    runs-on: ubuntu-latest
+    needs: [deploy-firefox, detect-version, build]
+    if: ${{ !cancelled() && needs.deploy-firefox.outputs.published == 'true' }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: extension-build-${{ github.sha }}
+          path: ./artifact
+      # AMO allows a version number once per add-on, so the .xpi is the listed one AMO signed, not a second signing.
+      # A new listed version waits for review, so it may not be served yet; the release goes out without it then.
+      - name: Fetch the AMO-signed .xpi
+        env:
+          VERSION: ${{ needs.detect-version.outputs.version }}
+        run: |
+          ADDON="$(node -p "require('./manifest.json').browser_specific_settings.gecko.id")"
+          API="https://addons.mozilla.org/api/v5/addons/addon/$ADDON/"
+          for i in $(seq 1 20); do
+            body=$(curl -sS "$API" || true)
+            live=$(printf '%s' "$body" | python3 -c "import sys,json;print(json.load(sys.stdin)['current_version']['version'])" 2>/dev/null || true)
+            if [ "$live" = "$VERSION" ]; then
+              url=$(printf '%s' "$body" | python3 -c "import sys,json;print(json.load(sys.stdin)['current_version']['file']['url'])")
+              curl -sSL --fail -o "./artifact/tab_mixer-$VERSION.xpi" "$url"
+              exit 0
+            fi
+            echo "AMO serving '${live:-nothing yet}', waiting for $VERSION ($i/20)"
+            sleep 15
+          done
+          echo "::warning::AMO did not serve $VERSION within 5 minutes (a new version may still be in review); releasing without the .xpi"
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.detect-version.outputs.version }}
+        run: |
+          node tools/release-notes.mjs "$VERSION" > "$RUNNER_TEMP/release-notes.md"
+          if ! ls ./artifact/*.xpi > /dev/null 2>&1; then
+            printf '\n---\n\nThe .zip is the unsigned build, which release Firefox loads only as a temporary add-on. The signed version installs from addons.mozilla.org once Mozilla has reviewed it.\n' >> "$RUNNER_TEMP/release-notes.md"
+          fi
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.detect-version.outputs.version }}
+          name: v${{ needs.detect-version.outputs.version }}
+          body_path: ${{ runner.temp }}/release-notes.md
+          files: ./artifact/*
