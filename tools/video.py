@@ -1,9 +1,9 @@
-"""The promo video, for capture.py --only=video: one scene with the real extension, captured frame by frame.
+"""The demo video, for capture.py --only=video: one scene with the real extension, captured frame by frame.
 
 Each frame is a window snapshot with the popup and a drawn pointer, held for as long as the scene
 says, so the timing doesn't depend on how fast the machine captures. The captions are rendered from
 store/src/caption.html into a band under the window, and store/src/video-end.html closes it. ffmpeg
-stitches them into store/promo-video.mp4 (H.264, 1280x720) and takes the poster from it. Silent: the
+stitches them into store/demo-video.mp4 (H.264, 1280x720) and takes the poster from it. Silent: the
 pages play the suite's test tone, which isn't recorded.
 """
 import os
@@ -178,7 +178,7 @@ def encode(c, r):
         bands.append((c.render('caption.html', {'text': caption}, (VIDEO_SIZE[0], 72),
                                os.path.join(r.dir, f'caption-{i}.png')), seconds))
     end = c.render('video-end.html', {}, (1280, 720), os.path.join(r.dir, 'end.png'))
-    out = os.path.join(STORE, 'promo-video.mp4')
+    out = os.path.join(STORE, 'demo-video.mp4')
     subprocess.run([
         'ffmpeg', '-y', '-v', 'error',
         '-f', 'concat', '-safe', '0', '-i', concat([(png, s) for png, s, _ in r.frames], os.path.join(r.dir, 'frames.txt')),
@@ -190,7 +190,7 @@ def encode(c, r):
         '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', '22', '-tune', 'stillimage',
         '-movflags', '+faststart', out,
     ], check=True)
-    poster = os.path.join(STORE, 'promo-video-poster.jpg')
+    poster = os.path.join(STORE, 'demo-video-poster.jpg')
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', f'{r.poster:.2f}', '-i', out,
                     '-frames:v', '1', '-q:v', '3', poster], check=True)
     return f'{out} ({r.time() + END_CARD:.1f} s), {poster}'

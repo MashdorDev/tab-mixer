@@ -4,3 +4,4 @@ web-ext-artifacts/
 tests/.venv/
 __pycache__/
 .pytest_cache/
+brag-output*/
