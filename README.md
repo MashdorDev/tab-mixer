@@ -2,9 +2,9 @@
 
 A Firefox extension that sets the volume, pan, mono and left/right flip of each tab separately. Open the popup from any tab to change a tab playing in the background. Each tab keeps its settings across reloads until it is closed.
 
-[![Watch the 32-second demo: a radio tab turned down from another tab, a boost shown on the toolbar icon, and the settings](store/promo-video-poster.jpg)](store/promo-video.mp4)
+[![Watch the 24-second video: a radio tab turned down from another tab, a boost to 28x, shortcuts with the popup closed, and a site remembered](store/promo-video-poster.jpg)](store/promo-video.mp4)
 
-<p align="center"><em>Watch the 32-second demo (click the image).</em></p>
+<p align="center"><em>Watch the 24-second video (click the image), or the <a href="store/demo-video.mp4">32-second walkthrough</a> recorded in Firefox.</em></p>
 
 ![The popup over a video tab, listing three tabs: one boosted to 2.5x, a radio stream panned left, and a podcast from another site that can only be turned down](store/screenshot-1-popup.png)
 
@@ -38,7 +38,7 @@ Bump `version` in `manifest.json` before each signing.
 
 `tests/run.sh` runs the suite in headless Firefox (Python 3; it sets up `tests/.venv` on the first run). Add `--youtube` for the online YouTube check, or `-k popup` to run one area. `npm test` runs the unit tests for the update note.
 
-Changes are in `CHANGELOG.md`, the release steps in `CONTRIBUTING.md`, what the add-on stores and sends in `PRIVACY.md`, and how the store images and promo video are made in `store/README.md`.
+Changes are in `CHANGELOG.md`, the release steps in `CONTRIBUTING.md`, what the add-on stores and sends in `PRIVACY.md`, and how the store images and videos are made in `store/README.md`.
 
 ## Credit
 

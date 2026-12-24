@@ -1,4 +1,4 @@
-"""Store screenshots, promo tile, marquee and promo video, captured from the real extension.
+"""Store screenshots, promo tile, marquee and demo video, captured from the real extension.
 
   tests/.venv/bin/python tools/capture.py [--only=popup,options,boost,dark,limits,tile,marquee,video]
 
