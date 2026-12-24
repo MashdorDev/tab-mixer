@@ -258,6 +258,13 @@ function apply (newSettings) {
 		if (!collected) {
 			collected = true
 			collect(document)
+			// Settings can land while the page is still parsing, as on a reload. Media the parser created can load
+			// and start playing before it's inserted, and its play event then never reaches the window.
+			if (document.readyState === 'loading')
+				document.addEventListener('DOMContentLoaded', reporter.guard(() => {
+					collect(document)
+					apply(settings)
+				}), { once: true })
 		}
 		// Frames without media never get a context
 		if (!known.size) return

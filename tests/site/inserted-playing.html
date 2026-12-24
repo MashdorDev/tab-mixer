@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Inserted playing</title>
+<body>
+<script>
+	const title = new URLSearchParams(location.search).get('title')
+	if (title) document.title = title
+	// Under load the parser can create autoplay media, have it load and play, and only then insert it, so its play
+	// event never reaches the window. This does the same on purpose: the media plays detached and goes in before
+	// the parser moves on past hold.js, which the site serves once the page asks for /release.
+	const audio = new Audio('tone.wav')
+	audio.autoplay = true
+	audio.loop = true
+	audio.addEventListener('playing', () => {
+		document.body.append(audio)
+		fetch('release', { cache: 'no-store' })
+	}, { once: true })
+</script>
+<script src="hold.js"></script>

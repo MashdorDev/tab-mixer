@@ -12,6 +12,10 @@ Entries from 1.4.1 to 1.8.0 were written afterwards from the git history.
 
 ## [Unreleased]
 
+### Fixed
+
+- After a reload on a busy machine, a page's autoplaying media could keep playing without the tab's settings. Firefox can start media the page is still loading before it's in the page, so Tab Mixer never heard it start; it now looks again once the page has loaded.
+
 ## [1.9.1] - Unreleased
 
 ### Fixed
