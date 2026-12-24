@@ -60,6 +60,14 @@ class Site(http.server.SimpleHTTPRequestHandler):
             return self.reply(self.server.tone, 'audio/wav')
         if path == '/tone-mono.wav':
             return self.reply(self.server.tone_mono, 'audio/wav')
+        if path == '/hold.js':
+            # Keeps inserted-playing.html's parser waiting until the page asks for /release
+            self.server.release.wait(10)
+            self.server.release.clear()
+            return self.reply(b'', 'text/javascript')
+        if path == '/release':
+            self.server.release.set()
+            return self.reply(b'', 'text/plain')
         if path == '/proxy.pac':
             port = self.server.server_address[1]
             pac = (f'function FindProxyForURL(url, host) {{ return host === "{GLITCHTIP}" '
@@ -78,6 +86,7 @@ def start_site():
     server.tone = tone_wav()
     server.tone_mono = tone_wav(1)
     server.connects = []
+    server.release = threading.Event()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 

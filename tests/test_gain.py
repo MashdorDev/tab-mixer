@@ -32,6 +32,16 @@ def test_reload_keeps_gain(b):
     assert b.measure(tid)['ratio'] == approx(2, rel=0.05)
 
 
+def test_reload_keeps_gain_on_media_that_played_before_it_was_inserted(b):
+    tid = b.open_tab('inserted-playing.html', 'Inserted tone')
+    b.set(tid, gain=2)
+    b.wait_gain(tid, 2)
+    # The tab's settings reach the reloaded page before the media is in it, and its play event never comes
+    b.reload(tid)
+    b.wait_gain(tid, 2)
+    assert b.measure(tid)['ratio'] == approx(2, rel=0.05)
+
+
 def test_rapid_slider_changes_end_on_last_value(b):
     tid = b.open_tab('tone.html', 'Dragged tone')
     popup = b.popup()
