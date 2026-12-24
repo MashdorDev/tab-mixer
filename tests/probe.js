@@ -3,6 +3,13 @@
 // Test build only: helpers.build_extension lists this after content.js, so it shares content.js's
 // scope and can read its graph. Nothing here is audible: both analysers feed a zero gain.
 let probeIn, probeOut, probeLeft, probeRight
+// Input RMS below this is silence; the test tone's is 0.18
+const PROBE_SILENCE = 0.01
+// Seconds of signal skipped before measuring: one analyser window (46 ms), then the limiter, which starts
+// clamped and takes about 100 ms of signal to let a boost through
+const PROBE_SETTLE = 0.25
+// How much longer than the measurement itself it may wait for signal, in ms
+const PROBE_WAIT = 1500
 
 function probeState () {
 	const els = [...known]
@@ -56,28 +63,40 @@ function probeMeasure (ms) {
 	let left = 0
 	let right = 0
 	let n = 0
+	// Audio time of the first signal on the input. Pauses after it count, as they would for a listener.
+	let since = null
 	return new Promise(resolve => {
-		// The analysers hold zeros until a full window went through them
-		setTimeout(() => {
-			const timer = setInterval(() => {
-				probeIn.getFloatTimeDomainData(a)
-				probeOut.getFloatTimeDomainData(b)
-				probeLeft.getFloatTimeDomainData(l)
-				probeRight.getFloatTimeDomainData(r)
-				for (let i = 0; i < a.length; i++) {
-					inSum += a[i] * a[i]
-					outSum += b[i] * b[i]
-					peak = Math.max(peak, Math.abs(b[i]))
-					left = Math.max(left, Math.abs(l[i]))
-					right = Math.max(right, Math.abs(r[i]))
-				}
-				n += a.length
-			}, 50)
-			setTimeout(() => {
+		const timer = setInterval(() => {
+			probeIn.getFloatTimeDomainData(a)
+			if (since === null) {
+				let level = 0
+				for (const x of a) level += x * x
+				// A freshly connected analyser, or media that hasn't started yet, reads zeros
+				if (Math.sqrt(level / a.length) < PROBE_SILENCE) return
+				since = ctx.currentTime
+			}
+			if (ctx.currentTime - since < PROBE_SETTLE) return
+			probeOut.getFloatTimeDomainData(b)
+			probeLeft.getFloatTimeDomainData(l)
+			probeRight.getFloatTimeDomainData(r)
+			for (let i = 0; i < a.length; i++) {
+				inSum += a[i] * a[i]
+				outSum += b[i] * b[i]
+				peak = Math.max(peak, Math.abs(b[i]))
+				left = Math.max(left, Math.abs(l[i]))
+				right = Math.max(right, Math.abs(r[i]))
+			}
+			n += a.length
+			if (n >= ms / 50 * a.length) {
 				clearInterval(timer)
 				resolve({ in: Math.sqrt(inSum / n), out: Math.sqrt(outSum / n), peak, left, right })
-			}, ms)
-		}, 150)
+			}
+		}, 50)
+		// No signal settled in time: null, and the caller asks again
+		setTimeout(() => {
+			clearInterval(timer)
+			resolve(null)
+		}, ms + PROBE_WAIT)
 	})
 }
 
