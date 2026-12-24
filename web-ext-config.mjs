@@ -9,6 +9,8 @@ export default {
 		'docs/**',
 		'store',
 		'store/**',
+		'brag-output*',
+		'brag-output*/**',
 		'AMO-LISTING.md',
 		'amo-metadata.json',
 		'CHANGELOG.md',
